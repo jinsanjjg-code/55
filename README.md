@@ -17,12 +17,7 @@
 
 This project emulates the used ICs of various musical devices to run the original firmware - aka ROM - as audio plugins.
 
-The supported plugin formats are [FST](https://github.com/pierreguillot/FTS), VST3, AU, [CLAP](https://cleveraudio.org/) and [LV2](https://lv2plug.in/).
-
-Supported architectures: 64 bit x86 aka x64 and ARM aarch64 (Raspberry Pi, Apple Silicon). Note that 32 bit
-architectures are not supported!
-
-Platforms: Windows 7+, macOS 10.13+, Linux
+**Active delivery scope of this working repository: Windows x64 only.** The 88emu target is intended to ship as two separate Windows x64 products: the standalone application and the VST3 plugin. Build, tests, packaging, nightly validation, and releases use GitHub-hosted `windows-2022` x64 runners. Linux, macOS, Windows ARM64, Android, AU, CLAP, LV2, and other platform/format combinations in shared upstream code are not supported or validated deliverables for this work.
 
 At the moment, the following devices are supported:
 

@@ -30,7 +30,7 @@ Where applicable to the workflow and platform, actively cache:
 - **Code-generation and asset intermediates:** cache expensive generated files when their full inputs and generator/tool versions can be represented safely in the cache key.
 - **Test build products:** reuse compiled test targets and test dependencies. Do not blindly reuse test *results* across changed binaries, source, test data, or environment; test-result caching must be keyed on all relevant inputs and justified.
 
-Use `actions/cache@v4` (or an appropriate setup action with equivalent caching) in GitHub Actions. For multi-platform or matrix workflows, add cache coverage to each relevant job rather than enabling it only for one product workflow.
+Use `actions/cache@v4` (or an appropriate setup action with equivalent caching) in GitHub Actions. This repository's active build target is Windows x64; keep cache coverage on both Windows CMake generator jobs and the focused 88emu workflow.
 
 ### Cache-key design and restore strategy
 
@@ -40,7 +40,7 @@ Use `actions/cache@v4` (or an appropriate setup action with equivalent caching) 
 - Prefer a commit-specific primary key so a successful run can save a fresh incremental snapshot, with progressively broader `restore-keys` that still stay within the same OS/architecture/toolchain/configuration family. Do not use a broad fallback that can restore incompatible compiler objects or a different target's CMake cache.
 - Remember that GitHub Actions cache entries are immutable. Use a new primary key when inputs advance; use restore prefixes to recover the closest compatible previous cache. For workflows that need more control, use separate restore/save steps and design the save key deliberately.
 - Keep cache paths stable across runs (for example, a repository-local `build/` directory and a stable compiler/dependency cache path). Do not change paths unnecessarily between workflow edits.
-- Partition caches between platforms, architectures, compilers, generators, configurations, and incompatible product-option sets. Matrix jobs must not overwrite or depend on each other's incompatible state.
+- Partition Windows x64 caches between compiler/toolset, generator (default Visual Studio vs. Ninja), configuration, and incompatible product-option sets. Do not add operating-system or architecture cache matrices.
 
 ### Build-loop rules
 

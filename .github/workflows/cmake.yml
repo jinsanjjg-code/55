@@ -28,14 +28,12 @@ env:
 
 jobs:
   build:
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-2022
     strategy:
       matrix:
-        # This project ships Windows x64 only. Keep both generators on the same x64 runner.
-        os: [ windows-2022 ]
         cmake_generator: [ default, Ninja ]
       fail-fast: false
-    name:  ${{ matrix.os }} build with ${{ matrix.cmake_generator }} cmake generator
+    name: Windows x64 build with ${{ matrix.cmake_generator }} CMake generator
     steps:
     - uses: actions/checkout@v4
       with:
@@ -54,8 +52,7 @@ jobs:
       if: matrix.cmake_generator == 'Ninja'
       uses: seanmiddleditch/gha-setup-ninja@master
 
-    - name: Set up MSVC compiler
-      if: runner.os == 'Windows'
+    - name: Set up MSVC x64 compiler
       uses: ilammy/msvc-dev-cmd@v1
       with:
         arch: x64
@@ -73,11 +70,7 @@ jobs:
     - name: Register compiler problem matcher
       shell: bash
       run: |
-        if [ "${{ runner.os }}" = "Windows" ]; then
-          echo "::add-matcher::.github/problem-matchers/msvc.json"
-        else
-          echo "::add-matcher::.github/problem-matchers/gcc.json"
-        fi
+        echo "::add-matcher::.github/problem-matchers/msvc.json"
 
     - name: Build
       run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}} --parallel 3
