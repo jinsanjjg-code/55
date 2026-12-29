@@ -135,8 +135,16 @@
 					<div class="hardwareField"><label>SC-8850 COMPUTER switch</label><combo id="sc8850MidiTransport" popup="window"/></div>
 				</div>
 				<div class="hardwareMidiRow">
-					<div class="hardwareField hardwareMidiOutput"><label>Output</label><combo id="midiOutputDevice" popup="window"/></div>
+					<div id="midiOutputField" class="hardwareField hardwareMidiOutput"><label>Output</label><combo id="midiOutputDevice" popup="window"/></div>
 					<div id="btPortMidi" class="hardwareChoice hardwarePortMidi"><button id="button" class="settings-checkbox"/><label>Enable Virtual Port</label></div>
+				</div>
+				<div id="sc8850DinMidiOutputRows" style="display: none;">
+					<div class="hardwareMidiRow">
+						<div class="hardwareField hardwareMidiOutput"><label>SC-8850 DIN MIDI OUT 1</label><combo id="sc8850DinMidiOut1" popup="window"/></div>
+					</div>
+					<div class="hardwareMidiRow">
+						<div class="hardwareField hardwareMidiOutput"><label>SC-8850 DIN MIDI OUT 2</label><combo id="sc8850DinMidiOut2" popup="window"/></div>
+					</div>
 				</div>
 				<div class="hardwareMidiInputHeader">
                     <div class="hardwareInputLabel">MIDI input devices - enable one or more part groups to connect</div>

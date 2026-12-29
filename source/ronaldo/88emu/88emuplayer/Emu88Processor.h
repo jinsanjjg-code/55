@@ -24,6 +24,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <condition_variable>
 #include <initializer_list>
 #include <memory>
 #include <mutex>
@@ -95,6 +96,10 @@ namespace emu88Player
 		bool sc8850DinMidi() const { return m_sc8850DinMidi.load(std::memory_order_acquire); }
 		bool setSc8850DinMidi(bool _enabled);
 		uint8_t midiGroupCount() const { return midiPortCount(); }
+		// The standalone app can route SC-8850 DIN OUT 1 and OUT 2 to different Windows endpoints.
+		bool supportsSc8850DinMidiOutputEndpoints() const { return m_standaloneMidiOutputEndpoints; }
+		juce::String sc8850DinMidiOutputIdentifier(uint8_t _port) const;
+		bool setSc8850DinMidiOutput(uint8_t _port, const juce::String& _identifier);
 		bool restartDevice();
 		bool isPoweredOn() const { return m_device != nullptr; }
 		bool setPower(bool enabled, uint64_t heldButtons = 0);
@@ -222,6 +227,20 @@ namespace emu88Player
 		void addMidiBuffer(const juce::MidiBuffer& _midi, uint8_t _port, synthLib::MidiEventSource _source);
 		// Drains the live-input collectors for one block, passing them on only if _deliver.
 		void takeLiveMidi(int _samples, bool _deliver);
+		static constexpr uint32_t kSc8850DinMidiOutputQueueCapacity = 1024;
+		struct Sc8850DinMidiOutputPacket
+		{
+			uint8_t port = 0; // 0 = physical MIDI OUT 1, 1 = physical MIDI OUT 2.
+			uint8_t bytes[3]{};
+			uint32_t sampleOffset = 0;
+			double blockStartMilliseconds = 0.0;
+			double sampleRate = 44100.0;
+			// The producer swaps this with SMidiEvent::sysex; the consumer moves it out before releasing the slot.
+			std::vector<uint8_t> sysex;
+		};
+		void enqueueSc8850DinMidiOutput(synthLib::SMidiEvent& _event, double _blockStartMilliseconds,
+		                                double _sampleRate, uint32_t _blockSamples);
+		void runSc8850DinMidiOutputThread();
 
 		jucePlayer::AudioRouting* m_audioRouting = nullptr;
 		jucePlayer::MidiInputRouting* m_midiInputRouting = nullptr;
@@ -240,6 +259,18 @@ namespace emu88Player
 		std::vector<uint8_t> m_styleCardImage;
 		emu88Lib::DeviceModel m_deviceModel = emu88Lib::DeviceModel::Sc88Pro;
 		std::atomic<bool> m_sc8850DinMidi{false};
+		bool m_standaloneMidiOutputEndpoints = false;
+		std::atomic<bool> m_separateSc8850DinMidiOutputs{false};
+		std::array<std::unique_ptr<juce::MidiOutput>, 2> m_sc8850DinMidiOutputs;
+		mutable std::mutex m_sc8850DinMidiOutputsMutex;
+		std::array<Sc8850DinMidiOutputPacket, kSc8850DinMidiOutputQueueCapacity> m_sc8850DinMidiOutputQueue;
+		alignas(64) std::atomic<uint32_t> m_sc8850DinMidiOutputWrite{0};
+		alignas(64) std::atomic<uint32_t> m_sc8850DinMidiOutputRead{0};
+		std::atomic<bool> m_sc8850DinMidiOutputStop{false};
+		std::thread m_sc8850DinMidiOutputThread;
+		std::mutex m_sc8850DinMidiOutputWakeMutex;
+		std::condition_variable m_sc8850DinMidiOutputWake;
+		std::atomic<uint64_t> m_sc8850DinMidiOutputDropped{0};
 		std::atomic<bool> m_reverseOutputChannels{false};
 		std::atomic<float> m_outputGain{kUnityOutputGain};
 		std::atomic<bool> m_limiterEnabled{true};

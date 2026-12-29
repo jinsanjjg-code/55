@@ -417,6 +417,39 @@ namespace emu88Player
             if (midiOutputs[i].identifier == manager.getDefaultMidiOutputIdentifier())
                 selectedMidiOutput = i + 1;
         }
+        const bool showSeparateDinOutputs = m_processor.supportsSc8850DinMidiOutputEndpoints() &&
+            isSc8850 && m_processor.sc8850DinMidi();
+        if (auto* outputField = m_settingsRoot->GetElementById("midiOutputField"))
+            juceRmlUi::helper::setVisible(outputField, !showSeparateDinOutputs);
+        if (auto* outputRows = m_settingsRoot->GetElementById("sc8850DinMidiOutputRows"))
+            juceRmlUi::helper::setVisible(outputRows, showSeparateDinOutputs);
+
+        for (uint8_t port = 0; port < 2; ++port)
+        {
+            const auto comboId = port == 0 ? "sc8850DinMidiOut1" : "sc8850DinMidiOut2";
+            if (auto* outputCombo = combo(comboId))
+            {
+                const auto savedIdentifier = m_processor.sc8850DinMidiOutputIdentifier(port);
+                int selected = 0;
+                for (int i = 0; i < midiOutputs.size(); ++i)
+                    if (midiOutputs[i].identifier == savedIdentifier)
+                        selected = i + 1;
+                initialiseCombo(outputCombo, midiOutputLabels, selected);
+                juceRmlUi::EventListener::Add(
+                    outputCombo, Rml::EventId::Change,
+                    [this, outputCombo, midiOutputs, port](Rml::Event&)
+                    {
+                        const auto index = outputCombo->getSelectedIndex() - 1;
+                        const auto identifier = index >= 0 && index < midiOutputs.size()
+                            ? midiOutputs[index].identifier : juce::String{};
+                        if (!m_processor.setSc8850DinMidiOutput(port, identifier))
+                            genericUI::MessageBox::showOk(genericUI::MessageBox::Icon::Warning, "88emuPlayer",
+                                "Unable to open the selected SC-8850 DIN MIDI output endpoint.");
+                        reopenSettings("pageSettingsMidi", "btSettingsMidi");
+                    });
+            }
+        }
+
         if (auto* midiOutputCombo = combo("midiOutputDevice"))
         {
             initialiseCombo(midiOutputCombo, midiOutputLabels, selectedMidiOutput);

@@ -18,6 +18,12 @@ namespace emu88Player
 	{
 		constexpr auto g_deviceModelKey = "deviceModel";
 		constexpr auto g_sc8850DinMidiKey = "sc8850DinMidi";
+		constexpr auto g_sc8850DinMidiOut1Key = "sc8850DinMidiOut1";
+		constexpr auto g_sc8850DinMidiOut2Key = "sc8850DinMidiOut2";
+		const char* sc8850DinMidiOutputKey(const uint8_t _port)
+		{
+			return _port == 0 ? g_sc8850DinMidiOut1Key : g_sc8850DinMidiOut2Key;
+		}
 		constexpr auto g_outputGainKey = "outputGain";
 		constexpr auto g_factoryResetOnLoadKey = "factoryResetOnLoad";
 		constexpr auto g_fastBootKey = "fastBoot";
@@ -85,6 +91,11 @@ namespace emu88Player
 			if(const auto fallback = firstAvailableModel())
 				m_deviceModel = *fallback;
 		}
+
+		m_standaloneMidiOutputEndpoints = standaloneLaunch != nullptr;
+		m_separateSc8850DinMidiOutputs.store(
+			m_standaloneMidiOutputEndpoints && m_deviceModel == emu88Lib::DeviceModel::Sc8850 &&
+			m_sc8850DinMidi.load(std::memory_order_acquire), std::memory_order_release);
 
 		using ResetMode = jucePlayer::MidiPlayer::ResetMode;
 		const auto savedReset = m_config->getIntValue("songResetMode", static_cast<int>(ResetMode::Gs));
@@ -165,6 +176,27 @@ namespace emu88Player
 			}, m_config->getValue("virtualPortName", "88emu").toStdString(), 4);
 			m_portMidiBridge->setEnabled(portMidiEnabled);
 		}
+
+		// Restore the two standalone DIN endpoints independently. Missing devices remain unbound,
+		// while their identifiers stay in the config so the user can reconnect them later.
+		if(m_standaloneMidiOutputEndpoints)
+		{
+			for(uint8_t port = 0; port < 2; ++port)
+			{
+				const auto identifier = m_config->getValue(sc8850DinMidiOutputKey(port));
+				if(identifier.isEmpty())
+					continue;
+				auto output = juce::MidiOutput::openDevice(identifier);
+				if(output)
+				{
+					output->startBackgroundThread();
+					m_sc8850DinMidiOutputs[port] = std::move(output);
+				}
+				else
+					juce::Logger::writeToLog("Saved SC-8850 DIN MIDI output is not currently available: " + identifier);
+			}
+			m_sc8850DinMidiOutputThread = std::thread(&Processor::runSc8850DinMidiOutputThread, this);
+		}
 	}
 
 	Processor::~Processor()
@@ -172,6 +204,19 @@ namespace emu88Player
 		m_dataRequestsAbort.store(true, std::memory_order_release);
 		if(m_dataRequestThread.joinable())
 			m_dataRequestThread.join();
+		m_sc8850DinMidiOutputStop.store(true, std::memory_order_release);
+		m_sc8850DinMidiOutputWake.notify_one();
+		if(m_sc8850DinMidiOutputThread.joinable())
+			m_sc8850DinMidiOutputThread.join();
+		{
+			const std::lock_guard<std::mutex> lock(m_sc8850DinMidiOutputsMutex);
+			for(auto& output : m_sc8850DinMidiOutputs)
+			{
+				if(output)
+					output->stopBackgroundThread();
+				output.reset();
+			}
+		}
 		// A take that was never saved is scratch data, so it goes with the app.
 		stopRecording().deleteFile();
 		m_portMidiBridge.reset();
@@ -420,6 +465,9 @@ namespace emu88Player
 			m_deviceModel = _model;
 			if(_sc8850DinMidiOverride)
 				m_sc8850DinMidi.store(*_sc8850DinMidiOverride, std::memory_order_release);
+			m_separateSc8850DinMidiOutputs.store(
+				m_standaloneMidiOutputEndpoints && _model == emu88Lib::DeviceModel::Sc8850 &&
+				m_sc8850DinMidi.load(std::memory_order_acquire), std::memory_order_release);
 			++m_deviceGeneration;
 			m_partState.setModel(_model, catalog);
 			m_laDialect = emu88Lib::mt32::isMt32Model(_model);
@@ -492,8 +540,49 @@ namespace emu88Player
 		}
 		else
 			m_sc8850DinMidi.store(_enabled, std::memory_order_release);
+		m_separateSc8850DinMidiOutputs.store(
+			m_standaloneMidiOutputEndpoints && m_deviceModel == emu88Lib::DeviceModel::Sc8850 && _enabled,
+			std::memory_order_release);
 
 		m_config->setValue(g_sc8850DinMidiKey, _enabled);
+		m_config->saveIfNeeded();
+		return true;
+	}
+
+	juce::String Processor::sc8850DinMidiOutputIdentifier(const uint8_t _port) const
+	{
+		if(_port >= 2 || !m_standaloneMidiOutputEndpoints)
+			return {};
+		return m_config->getValue(sc8850DinMidiOutputKey(_port));
+	}
+
+	bool Processor::setSc8850DinMidiOutput(const uint8_t _port, const juce::String& _identifier)
+	{
+		if(_port >= 2 || !m_standaloneMidiOutputEndpoints ||
+		   m_deviceModel != emu88Lib::DeviceModel::Sc8850 || !sc8850DinMidi())
+			return false;
+		if(sc8850DinMidiOutputIdentifier(_port) == _identifier)
+			return true;
+
+		std::unique_ptr<juce::MidiOutput> replacement;
+		if(_identifier.isNotEmpty())
+		{
+			replacement = juce::MidiOutput::openDevice(_identifier);
+			if(!replacement)
+				return false; // Keep the currently working endpoint when opening the new one fails.
+			replacement->startBackgroundThread();
+		}
+
+		std::unique_ptr<juce::MidiOutput> previous;
+		{
+			const std::lock_guard<std::mutex> lock(m_sc8850DinMidiOutputsMutex);
+			previous = std::move(m_sc8850DinMidiOutputs[_port]);
+			m_sc8850DinMidiOutputs[_port] = std::move(replacement);
+		}
+		if(previous)
+			previous->stopBackgroundThread();
+
+		m_config->setValue(sc8850DinMidiOutputKey(_port), _identifier);
 		m_config->saveIfNeeded();
 		return true;
 	}
@@ -690,6 +779,97 @@ namespace emu88Player
 		m_liveMidiBlock.clear();
 	}
 
+	void Processor::enqueueSc8850DinMidiOutput(synthLib::SMidiEvent& _event,
+	                                             const double _blockStartMilliseconds,
+	                                             const double _sampleRate,
+	                                             const uint32_t _blockSamples)
+	{
+		if(_event.port >= 2)
+			return;
+
+		const auto write = m_sc8850DinMidiOutputWrite.load(std::memory_order_relaxed);
+		const auto read = m_sc8850DinMidiOutputRead.load(std::memory_order_acquire);
+		if(write - read >= kSc8850DinMidiOutputQueueCapacity)
+		{
+			m_sc8850DinMidiOutputDropped.fetch_add(1, std::memory_order_relaxed);
+			return;
+		}
+
+		auto& packet = m_sc8850DinMidiOutputQueue[write % kSc8850DinMidiOutputQueueCapacity];
+		packet.port = _event.port;
+		packet.sampleOffset = std::min<uint32_t>(_event.offset,
+			_blockSamples > 0 ? _blockSamples - 1 : 0);
+		packet.blockStartMilliseconds = _blockStartMilliseconds;
+		packet.sampleRate = std::max(1.0, _sampleRate);
+		if(!_event.sysex.empty())
+		{
+			if(_event.sysex.size() < 2)
+				return;
+			packet.sysex.swap(_event.sysex); // No allocation or destruction of a SysEx buffer on the audio thread.
+		}
+		else
+		{
+			const auto length = synthLib::MidiBufferParser::lengthFromStatusByte(_event.a);
+			if(length <= 0 || length > 3)
+				return;
+			packet.bytes[0] = _event.a;
+			packet.bytes[1] = _event.b;
+			packet.bytes[2] = _event.c;
+		}
+		m_sc8850DinMidiOutputWrite.store(write + 1, std::memory_order_release);
+		m_sc8850DinMidiOutputWake.notify_one();
+	}
+
+	void Processor::runSc8850DinMidiOutputThread()
+	{
+		for(;;)
+		{
+			auto read = m_sc8850DinMidiOutputRead.load(std::memory_order_relaxed);
+			const auto write = m_sc8850DinMidiOutputWrite.load(std::memory_order_acquire);
+			if(read == write)
+			{
+				if(m_sc8850DinMidiOutputStop.load(std::memory_order_acquire))
+					break;
+				std::unique_lock<std::mutex> waitLock(m_sc8850DinMidiOutputWakeMutex);
+				m_sc8850DinMidiOutputWake.wait_for(waitLock, std::chrono::milliseconds(2), [this]
+				{
+					return m_sc8850DinMidiOutputStop.load(std::memory_order_acquire) ||
+					       m_sc8850DinMidiOutputRead.load(std::memory_order_relaxed) !=
+				       m_sc8850DinMidiOutputWrite.load(std::memory_order_acquire);
+				});
+				continue;
+			}
+
+			auto& packet = m_sc8850DinMidiOutputQueue[read % kSc8850DinMidiOutputQueueCapacity];
+			std::vector<uint8_t> sysex;
+			sysex.swap(packet.sysex); // The slot is empty before the producer is allowed to reuse it.
+			juce::MidiMessage message;
+			if(!sysex.empty() && sysex.size() >= 2)
+				message = juce::MidiMessage::createSysExMessage(sysex.data() + 1,
+					static_cast<int>(sysex.size() - 2));
+			else
+			{
+				const auto length = synthLib::MidiBufferParser::lengthFromStatusByte(packet.bytes[0]);
+				if(length > 0 && length <= 3)
+					message = juce::MidiMessage(packet.bytes, length);
+			}
+
+			if(message.getRawDataSize() > 0)
+			{
+				juce::MidiBuffer block;
+				block.addEvent(message, static_cast<int>(packet.sampleOffset));
+				const auto now = static_cast<double>(juce::Time::getMillisecondCounter());
+				const auto startAt = std::max(packet.blockStartMilliseconds, now + 1.0);
+				const std::lock_guard<std::mutex> lock(m_sc8850DinMidiOutputsMutex);
+				if(packet.port < m_sc8850DinMidiOutputs.size())
+					if(auto* output = m_sc8850DinMidiOutputs[packet.port].get())
+						output->sendBlockOfMessages(block, startAt, packet.sampleRate);
+			}
+
+			m_sc8850DinMidiOutputRead.store(read + 1, std::memory_order_release);
+		}
+	}
+
 	void Processor::processBlock(juce::AudioBuffer<float>& _buffer, juce::MidiBuffer& _midi)
 	{
 		juce::ScopedNoDenormals noDenormals;
@@ -767,10 +947,20 @@ namespace emu88Player
 
 		std::vector<synthLib::SMidiEvent> midiOut;
 		m_engine->getMidiOut(midiOut);
-		for(const auto& event : midiOut)
+		const bool separateDinOutputs = m_separateSc8850DinMidiOutputs.load(std::memory_order_acquire);
+		const auto blockStartMilliseconds = static_cast<double>(juce::Time::getMillisecondCounter()) + 5.0;
+		const auto blockSampleRate = std::max(1.0, getSampleRate());
+		for(auto& event : midiOut)
 		{
 			if(m_portMidiBridge)
 				m_portMidiBridge->enqueueOutput(event);
+
+			if(separateDinOutputs)
+			{
+				enqueueSc8850DinMidiOutput(event, blockStartMilliseconds, blockSampleRate,
+					static_cast<uint32_t>(_buffer.getNumSamples()));
+				continue; // DIN standalone routing owns the two endpoints; do not duplicate to JUCE's merged output.
+			}
 
 			juce::MidiMessage message;
 			if(!event.sysex.empty() && event.sysex.size() >= 2)
