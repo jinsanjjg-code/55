@@ -10,14 +10,15 @@
 
 The goal is a high-fidelity emulation of the original Roland SC-8850 and SC-88Pro hardware, including their control surfaces, display, MIDI behavior, tone generation, sample playback, effects, audio routing, and firmware-visible timing.
 
-1. **Accuracy is the priority.** Do not reduce emulation fidelity to optimize for mobile devices or for an assumed low-performance target. The primary deliverable is Windows x64; performance decisions must be based on measured results on the target build and representative workload.
-2. **Preserve real firmware behavior.** Panel controls should normally be delivered through the emulated matrix/direct input pins and scanned by the original firmware. Do not replace firmware menu logic with host-side shortcuts.
-3. **Do not invent hardware behavior.** Every behavior must be supported by an owner/service manual, a schematic, ROM evidence, a measured unit, or an explicit and clearly labelled approximation. If a detail is unknown, leave it as a documented gap rather than guessing.
-4. **Separate evidence from emulation policy.** A convenient host/UI behavior is not automatically the original hardware behavior. Label each approximation in code and this guide.
-5. **Do not commit copyrighted ROM images.** ROMs belong in the user's configured ROM directory or private Library, never in Git. Tests should use synthetic data or small hand-built test programs, not redistributed ROM dumps. Record hashes/manifest references when needed, not ROM bytes.
-6. **GitHub is the canonical workspace.** Follow the root AGENTS.md and CLAUDE.md: work on a feature branch, build/test with GitHub Actions hosted runners, preserve cache reuse, and report the real run and artifact status. The user's PC is for final hands-on validation, not the build server.
-7. **Keep both product formats in view.** 88emu is intended to produce the Windows x64 standalone application and VST3 plugin. Do not report one as delivered when only the other was built or packaged. Inspect the current workflow and target list before claiming either product.
-8. **Do not claim full hardware accuracy from a compile.** A successful compile, a unit test, and a runtime comparison with an actual unit are three different levels of evidence.
+1. **Accuracy is the priority.** Do not reduce emulation fidelity to optimize for mobile devices or for an assumed low-performance target. Performance decisions must be based on measured results on the target build and representative workload.
+2. **Windows x64 is the only delivery target.** Use the GitHub-hosted `windows-2022` x64 runner for authoritative builds, tests, packaging, and artifacts. Do not spend development or CI time on Linux, macOS, Windows ARM64, mobile, or other-OS ports unless the user explicitly changes this requirement. Legacy platform presets elsewhere in the repository are not 88emu deliverables.
+3. **Preserve real firmware behavior.** Panel controls should normally be delivered through the emulated matrix/direct input pins and scanned by the original firmware. Do not replace firmware menu logic with host-side shortcuts.
+4. **Do not invent hardware behavior.** Every behavior must be supported by an owner/service manual, a schematic, ROM evidence, a measured unit, or an explicit and clearly labelled approximation. If a detail is unknown, leave it as a documented gap rather than guessing.
+5. **Separate evidence from emulation policy.** A convenient host/UI behavior is not automatically the original hardware behavior. Label each approximation in code and this guide.
+6. **Do not commit copyrighted ROM images.** ROMs belong in the user's configured ROM directory or private Library, never in Git. Tests should use synthetic data or small hand-built test programs, not redistributed ROM dumps. Record hashes/manifest references when needed, not ROM bytes.
+7. **GitHub is the canonical workspace.** Follow the root AGENTS.md and CLAUDE.md: work on a feature branch, build/test with GitHub Actions hosted runners, preserve cache reuse, and report the real run and artifact status. The user's PC is for final hands-on validation, not the build server.
+8. **Keep both product formats in view.** 88emu is intended to produce the Windows x64 standalone application and VST3 plugin. Do not report one as delivered when only the other was built or packaged. Inspect the current workflow and target list before claiming either product.
+9. **Do not claim full hardware accuracy from a compile.** A successful compile, a unit test, and a runtime comparison with an actual unit are three different levels of evidence.
 
 ## 2. Evidence hierarchy and confidence labels
 

@@ -7,7 +7,7 @@ For any work in `source/ronaldo/88emu/**`, also read [`doc/88emu/AI-DEVELOPMENT-
 ## Non-negotiable development environment
 
 1. **GitHub is the source of truth.** Treat this GitHub repository and its branches, commits, pull requests, and Actions runs as the canonical development workspace. Keep implementation changes in the repository; do not rely on uncommitted files or undocumented state on a user's computer.
-2. **Use GitHub-hosted runners as the default development/build/test hosts.** Build, compile, run automated tests, package, and produce deliverables through GitHub Actions on suitable hosted runners (for example, `windows-2022`, `ubuntu-latest`, or `macos-15`). Choose the runner that matches the target platform and toolchain.
+2. **Windows x64 is the only supported delivery target for this project.** Build, compile, run automated tests, package, and produce deliverables through GitHub Actions on the GitHub-hosted `windows-2022` x64 runner. Do not add Linux, macOS, Windows ARM64, mobile, or other-OS builds or packages unless the user explicitly changes this requirement.
 3. **Do not make the user's PC the development server.** Do not make the user install compilers, SDKs, CMake, Ninja, dependencies, or build scripts just to continue routine development. Do not require the user's PC to clone/build the project as the normal workflow. The user's PC is primarily for final hands-on validation of downloaded binaries: launching the application, testing audio/MIDI devices, checking DAW/plugin-host compatibility, and reporting behavior that cannot be validated in CI.
 4. **Do not assume self-hosted runners exist.** Prefer GitHub-hosted labels such as `windows-2022`. Use a `self-hosted` runner only after verifying that a matching runner is actually configured and online for this repository. A queued job with no configured runner is not a valid build strategy; switch to an available GitHub-hosted runner.
 5. **Use the repository's existing workflows and build configuration first.** Inspect `.github/workflows/`, CMake presets, submodule declarations, and existing scripts before adding a new build path. Avoid duplicating toolchain setup or creating a parallel build system without a concrete need.
@@ -70,8 +70,10 @@ Before changing code or workflows:
 
 The repository uses two distinct build workflows. Preserve this split whenever editing CI:
 
-- **General cross-platform CMake matrix** — `.github/workflows/cmake.yml`. Run it for top-level CMake configuration, submodule configuration, shared build/package scripts, or source changes that affect the general product set. Its path allowlist intentionally excludes `source/ronaldo/88emu/**`; that product is validated by its dedicated workflow instead.
+- **General Windows x64 CMake matrix** — `.github/workflows/cmake.yml`. It validates shared build configuration and the general product set using Windows x64 only (default and Ninja generators). Its path allowlist intentionally excludes `source/ronaldo/88emu/**`; that product is validated by its dedicated workflow instead.
 - **88emu focused Windows x64 build** — `.github/workflows/88emu-windows-x64.yml`. Run it for `source/ronaldo/88emu/**`, Roland common/custom-chip code, shared framework/CPU/third-party/CMake code used by 88emu, and top-level build configuration changes. Do not run it for unrelated synth code or documentation-only changes.
+
+The Windows-only policy applies to push, pull-request, nightly, and release validation. Do not add non-Windows or non-x64 jobs to these workflows.
 
 ### Required trigger-filter rules
 
@@ -82,7 +84,7 @@ The repository uses two distinct build workflows. Preserve this split whenever e
 - Do not use a broad `source/**` allowlist in a product-specific workflow unless the product genuinely depends on every source subtree. List the product's own source plus its shared dependencies explicitly.
 - When adding or moving a source dependency, update the relevant workflow path filters in the same change. Base the filter on the actual CMake target/library dependency graph, not on convenience.
 - Keep `workflow_dispatch` for intentional manual validation, even when a push/PR path filter does not match.
-- If a change is docs-only, verify that no build workflow was triggered and report that no compile was expected. If a source change is made, verify that the appropriate focused or cross-platform workflow was triggered.
+- If a change is docs-only, verify that no build workflow was triggered and report that no compile was expected. If a source change is made, verify that the appropriate focused Windows x64 workflow was triggered.
 
 This path filtering complements caching: path filters prevent unnecessary jobs from starting; compatible caches shorten the jobs that legitimately run. Do not use caching as a substitute for correct workflow selection.
 

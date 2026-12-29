@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 
 > **Repository-wide AI development policy:** Read the root `AGENTS.md` before starting work. It is the shared instruction source for all AI coding agents and defines the required GitHub-first, GitHub-hosted-runner workflow and cache-first build policy. The commands below are useful build references, but AI-assisted development and authoritative builds must use GitHub Actions on a GitHub-hosted runner unless the user explicitly asks for a local build. The user's PC is for final hands-on application/DAW/MIDI/audio validation, not the primary development or build machine.
+>
+> **Current target constraint:** This project is being developed and delivered for **Windows x64 only**. Build, CI, nightly, and release workflows must use `windows-2022` x64. Do not add Linux, macOS, Windows ARM64, or other-OS jobs or packages unless the user explicitly changes this requirement. Legacy CMake presets and generic source support for other platforms do not make them active delivery targets.
 
 ## Project Overview
 
@@ -253,7 +255,7 @@ The Microwave II/XT and microQ support voice expansion via extra DSP boards; in 
 
 ## CI/CD
 
-**GitHub Actions** (`.github/workflows/`): `cmake.yml` (matrix: Ubuntu, macOS 15, Windows 2022, default + Ninja generators), `nightly.yml`, `release.yml`. Linux CI deps: `sudo apt install -y libgl1-mesa-dev xorg-dev libasound2-dev libcurl4-openssl-dev libjack-jackd2-dev` (without the JACK headers the Linux standalones lose JACK, CMake warns).
+**GitHub Actions** (`.github/workflows/`): `cmake.yml` (Windows 2022 x64, default + Ninja generators), `nightly.yml` (Windows 2022 x64), `release.yml` (Windows 2022 x64). These project workflows intentionally do not run Linux, macOS, or Windows ARM64 jobs.
 
 **Jenkins** (private) — three jobs:
 - **`dsp56300_main`** — single-platform build, inline pipeline (`scripts/Jenkinsfile` is a manually-synced mirror, not loaded from SCM). Stages: Checkout → Compile → Pack → Integration Tests → Deploy → Upload → GitHub. Params: `Branch`, `AgentLabel`, `Synths` (cmake `-D` flag string), `DisplayName`, `FXPlugins`, `Deploy`, `Upload`, `GitHub`, `IntegrationTests`, `UploadFolder`.

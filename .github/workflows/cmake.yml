@@ -31,18 +31,24 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ ubuntu-latest, macos-15, windows-2022, windows-11-arm ]
+        # This project ships Windows x64 only. Keep both generators on the same x64 runner.
+        os: [ windows-2022 ]
         cmake_generator: [ default, Ninja ]
       fail-fast: false
     name:  ${{ matrix.os }} build with ${{ matrix.cmake_generator }} cmake generator
     steps:
-    - name: Install X
-      if: matrix.os == 'ubuntu-latest'
-      run: sudo apt update && sudo apt install -y libgl1-mesa-dev xorg-dev libasound2-dev libcurl4-openssl-dev libjack-jackd2-dev
-
     - uses: actions/checkout@v4
       with:
         submodules: "recursive"
+
+    # Reuse CMake objects and generated files separately for each Windows x64 generator.
+    - name: Restore Windows x64 CMake cache
+      uses: actions/cache@v4
+      with:
+        path: build
+        key: general-cmake-windows-x64-${{ matrix.cmake_generator }}-${{ github.sha }}-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'source/**/CMakeLists.txt', '.gitmodules') }}
+        restore-keys: |
+          general-cmake-windows-x64-${{ matrix.cmake_generator }}-
 
     - name: Setting up Ninja build system
       if: matrix.cmake_generator == 'Ninja'
@@ -52,7 +58,7 @@ jobs:
       if: runner.os == 'Windows'
       uses: ilammy/msvc-dev-cmd@v1
       with:
-        arch: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+        arch: x64
 
     - name: Configure CMake with ${{ matrix.cmake_generator }}
       if: matrix.cmake_generator != 'default'

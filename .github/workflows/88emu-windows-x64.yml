@@ -43,6 +43,7 @@ permissions:
 jobs:
   build:
     name: 88emuPlayer - Windows x64
+    # Sole supported 88emu target: GitHub-hosted Windows x64. Do not add OS/architecture matrix entries.
     runs-on: windows-2022
     timeout-minutes: 60
     env:
