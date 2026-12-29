@@ -149,13 +149,17 @@ The current baseline now implements:
 4. `isBusesLayoutSupported()` accepts either a disabled input bus or a stereo input bus; it continues to reject other input/output layouts.
 5. `Processor::processBlock()` obtains input and output views with JUCE's `getBusBuffer()`. JUCE may alias matching stereo input/output channels in the process-block buffer; copy the input into the preallocated `m_stereoInputScratch` **before** clearing or writing the output view. The scratch is allocated in `prepareToPlay()` (at least 65,536 samples per channel); an even larger unexpected host block safely omits external input for that block instead of allocating in the audio callback.
 6. Clear/process/gain/limiter/record/reverse operations must use the output bus view, not clear the combined process buffer before reading/preserving input.
-7. The standalone opens up to two input channels and provides an `Input (SC-88Pro)` device selector in Audio settings. `<none>` leaves the input device unopened; selecting a device enables its first two channels. The input path is a unity-gain dry feed-through. It is deliberately outside the emulated synth DAC/output circuit, because the SC-88Pro external input is a separate line-input path.
+7. The standalone processor's stereo `Audio Input` bus is enabled by default. `Emu88Standalone::openDevices()` reserves up to two input channels with the audio manager, but the saved setup has no input endpoint by default, so no input device is opened until the user selects one.
+8. The Audio settings page provides an `Input (SC-88Pro)` selector. `<none>` closes the input; choosing an endpoint requests its first two channels. The first two channel bits are stored in the device setup. A mono endpoint may be rejected by the device backend; verify this behavior and show the backend's error rather than silently pretending stereo input is connected.
+9. Switching output endpoints on the same backend preserves the selected input device and input channel mask. Switching backends clears the old backend's device names and masks, but the requested input-channel capacity is passed to `selectAudioDeviceType()`. That helper defaults to zero input channels for other clients; 88emu explicitly supplies its stereo input requirement.
+10. The input path is a unity-gain dry feed-through. It is deliberately outside the emulated synth DAC/output circuit, because the SC-88Pro external input is a separate line-input path.
 
 **Known limitations of this baseline:**
 
 - The real input-volume potentiometer range/taper/calibration has not been measured or modelled.
 - Input-specific effects/routing behavior has not been proved to match the real unit; do not claim that the current path is effect-processed.
 - The JUCE input bus is active by default but can be disabled by a host. In the standalone, the audio manager reserves up to two input channels; no device is selected by default. The Audio settings page now has an `Input (SC-88Pro)` selector with `<none>` plus the current driver's input endpoints. Selecting an endpoint opens its first two channels. Validate this with a real Windows input device; compilation alone does not prove endpoint selection works on every backend.
+- The shared `selectAudioDeviceType()` helper defaults to zero requested input channels so unrelated player clients do not open audio capture by accident. 88emu passes its input-bus channel count explicitly. On same-backend output changes, the selected input endpoint is preserved; on backend changes, stale input endpoint names/channel masks are cleared and the user must select a device from the new backend.
 - The callback scratch buffer is at least 65,536 samples per channel. If a host supplies a larger block than the preallocated scratch, the synth continues but external input is omitted for that block to avoid real-time allocation.
 - Verify input/output latency, clipping/headroom, mono-input behavior, and whether the real module mixes its input before/after any internal circuitry against the manual and a physical unit. The host path accepts one or two input channels; for a mono device only the left host channel is populated.
 - The current automated test proves the host/device stereo channel contract and unity dry mix, not analog gain calibration.
@@ -249,8 +253,10 @@ Automated tests do not validate the RML gesture or the real analog hardware path
 - Verify the IN B Front/Rear selector makes only the selected connector active.
 
 **SC-88Pro audio input**
-- In standalone Audio settings, select a real device in `Input (SC-88Pro)` (or enable the stereo bus in a compatible plugin host).
+- In standalone Audio settings, select a real device in `Input (SC-88Pro)`; the default `<none>` selection must leave audio capture inactive.
+- Verify changing output devices on the same driver preserves the input endpoint; changing audio backend must clear the old endpoint and allow selecting a new one.
 - Feed a low-level stereo signal into the input bus with the Sound Canvas idle; confirm the dry input appears at the corresponding output channels. Select `<none>` and verify the input disappears.
+- Test an input endpoint with fewer than two channels; the device backend must report failure clearly rather than returning a false stereo success.
 - Play a synth note simultaneously and confirm the input is summed with the module output.
 - Check headroom/clipping and latency at several host buffer sizes.
 - Compare with a physical SC-88Pro and record the input-volume knob position, source level, output level, and any processing/routing differences.
@@ -326,6 +332,8 @@ Before finishing:
 | SC-8850 sub-MCU HLE | `source/ronaldo/88emu/88lib/mcu/sc8850_submcu.h/.cpp` |
 | SC-88 sub-MCU HLE | `source/ronaldo/88emu/88lib/mcu/sc88_submcu.h/.cpp` |
 | Player audio buses and callback | `source/ronaldo/88emu/88emuplayer/Emu88Processor.cpp/.h` |
+| Standalone audio setup / input selector | `source/ronaldo/88emu/88emuplayer/app/Emu88Standalone.cpp`; `ui/Emu88EditorAudioMidi.cpp`; `ui/Emu88EditorSettings.cpp`; `assets/emu88PlayerSettings.rml` |
+| Shared audio endpoint routing | `source/framework/juce/jucePlayerLib/audioRouting.cpp/.h` |
 | Panel events / RML integration | `source/ronaldo/88emu/88emuplayer/ui/Emu88EditorPanel.cpp` |
 | Button maps and shortcuts | `source/ronaldo/88emu/88emuplayer/ui/Emu88EditorBindings.h` |
 | LCD snapshots / rendering | `source/ronaldo/88emu/88emuplayer/ui/Emu88EditorLcd.h` |
