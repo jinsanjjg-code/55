@@ -492,9 +492,10 @@ namespace emu88Player
                     }
                     juceRmlUi::EventListener::AddClick(
                         button,
-                        [this, button, group, device]
+                        [this, button, group, device, deviceGroups]
                         {
-                            if (!m_processor.midiInputRouting())
+                            // Keep previously saved C/D routes dormant while DIN mode exposes A/B only.
+                            if (group >= deviceGroups || !m_processor.midiInputRouting())
                                 return;
                             m_processor.midiInputRouting()->setGroups(
                                 device,
