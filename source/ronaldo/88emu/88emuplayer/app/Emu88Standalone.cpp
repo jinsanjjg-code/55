@@ -122,12 +122,21 @@ namespace emu88Player
                 if (name.isNotEmpty() && !selected->getDeviceNames(false).contains(name))
                     throw std::runtime_error("Audio output not found: " + name.toStdString() +
                                              "; use --list-endpoints.");
-                if (previousType != selected->getTypeName() || previousName != name)
+                const bool backendChanged = previousType != selected->getTypeName();
+                const bool outputChanged = previousName != name;
+                if (backendChanged || outputChanged)
                     for (const auto* attr : {"audioDeviceRate", "audioDeviceBufferSize", "audioDeviceOutChans"})
                         xml->removeAttribute(attr);
+                if (backendChanged)
+                {
+                    // Input endpoint names and channel masks belong to the backend too.
+                    // Clear them only when changing backend, not when the system/output
+                    // endpoint changes within the same backend.
+                    xml->removeAttribute("audioInputDeviceName");
+                    xml->removeAttribute("audioDeviceInChans");
+                }
                 xml->removeAttribute("audioDeviceName");
                 xml->setAttribute("audioOutputDeviceName", name);
-                xml->setAttribute("audioInputDeviceName", "");
             }
             if (options.has("sample-rate"))
                 xml->setAttribute("audioDeviceRate", options.number("sample-rate", 44100));
