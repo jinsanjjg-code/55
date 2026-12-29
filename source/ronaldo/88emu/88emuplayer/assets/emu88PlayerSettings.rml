@@ -131,6 +131,9 @@
 				<div class="hardwareSettingsPageHeader">
 					<h1>MIDI</h1>
 				</div>
+				<div id="sc8850MidiTransportRow" class="hardwareMidiRow" style="display: none;">
+					<div class="hardwareField"><label>SC-8850 COMPUTER switch</label><combo id="sc8850MidiTransport" popup="window"/></div>
+				</div>
 				<div class="hardwareMidiRow">
 					<div class="hardwareField hardwareMidiOutput"><label>Output</label><combo id="midiOutputDevice" popup="window"/></div>
 					<div id="btPortMidi" class="hardwareChoice hardwarePortMidi"><button id="button" class="settings-checkbox"/><label>Enable Virtual Port</label></div>
