@@ -387,6 +387,27 @@ namespace emu88Player
         };
 
         const bool isSc8850 = m_processor.deviceModel() == emu88Lib::DeviceModel::Sc8850;
+        const bool isSc88Pro = m_processor.deviceModel() == emu88Lib::DeviceModel::Sc88Pro;
+        if (auto* bSelectRow = m_settingsRoot->GetElementById("sc88ProMidiInBSelectRow"))
+            juceRmlUi::helper::setVisible(bSelectRow, isSc88Pro);
+        if (auto* bSelectCombo = combo("sc88ProMidiInBSelect"))
+        {
+            const std::vector<Rml::String> choices{"Rear MIDI IN B", "Front MIDI IN B"};
+            initialiseCombo(bSelectCombo, choices, m_processor.sc88ProMidiInBFront() ? 1 : 0);
+            juceRmlUi::EventListener::Add(
+                bSelectCombo, Rml::EventId::Change,
+                [this, bSelectCombo](Rml::Event&)
+                {
+                    const auto selected = bSelectCombo->getSelectedIndex();
+                    if (selected < 0 || selected > 1)
+                        return;
+                    if (!m_processor.setSc88ProMidiInBFront(selected == 1))
+                        genericUI::MessageBox::showOk(genericUI::MessageBox::Icon::Warning, "88emuPlayer",
+                            "Unable to restart the SC-88Pro with the selected MIDI IN B jack.");
+                    persistAudioMidiSettings();
+                    reopenSettings("pageSettingsMidi", "btSettingsMidi");
+                });
+        }
         if (auto* transportRow = m_settingsRoot->GetElementById("sc8850MidiTransportRow"))
             juceRmlUi::helper::setVisible(transportRow, isSc8850);
         if (auto* transportCombo = combo("sc8850MidiTransport"))
@@ -521,6 +542,26 @@ namespace emu88Player
                 label->SetInnerRML(Rml::StringUtilities::EncodeRml(device.name.toStdString()));
                 const auto groups =
                     m_processor.midiInputRouting() ? m_processor.midiInputRouting()->groups(device.identifier) : 0;
+                auto* bJackRow = juceRmlUi::helper::findChild(entry.get(), "bJackRow");
+                auto* bJackButton = juceRmlUi::helper::findChild(entry.get(), "bJackSelect");
+                const auto selectedBJack = m_processor.midiInputRouting()
+                    ? m_processor.midiInputRouting()->bJack(device.identifier) : jucePlayer::MidiInputBJack::Rear;
+                if (bJackButton)
+                    bJackButton->SetInnerRML(selectedBJack == jucePlayer::MidiInputBJack::Front ? "Front" : "Rear");
+                if (bJackRow)
+                    juceRmlUi::helper::setVisible(bJackRow, isSc88Pro && ((groups & (1u << 1)) != 0));
+                if (bJackButton)
+                    juceRmlUi::EventListener::AddClick(
+                        bJackButton, [this, bJackButton, device]
+                        {
+                            auto* routing = m_processor.midiInputRouting();
+                            if (!routing)
+                                return;
+                            const auto next = routing->bJack(device.identifier) == jucePlayer::MidiInputBJack::Front
+                                ? jucePlayer::MidiInputBJack::Rear : jucePlayer::MidiInputBJack::Front;
+                            routing->setBJack(device, next);
+                            bJackButton->SetInnerRML(next == jucePlayer::MidiInputBJack::Front ? "Front" : "Rear");
+                        });
                 for (uint8_t group = 0; group < 4; ++group)
                 {
                     const auto groupName = std::string(1, static_cast<char>('A' + group));
@@ -535,7 +576,7 @@ namespace emu88Player
                     }
                     juceRmlUi::EventListener::AddClick(
                         button,
-                        [this, button, group, device, deviceGroups]
+                        [this, button, group, device, deviceGroups, bJackRow, isSc88Pro]
                         {
                             // Keep previously saved C/D routes dormant while DIN mode exposes A/B only.
                             if (group >= deviceGroups || !m_processor.midiInputRouting())
@@ -547,6 +588,8 @@ namespace emu88Player
                             // Read back: the input may have failed to open.
                             const auto now = m_processor.midiInputRouting()->groups(device.identifier);
                             juceRmlUi::ElemButton::setChecked(button, ((now >> group) & 1) != 0);
+                            if (group == 1 && bJackRow)
+                                juceRmlUi::helper::setVisible(bJackRow, isSc88Pro && ((now & (1u << 1)) != 0));
                             persistAudioMidiSettings();
                         });
                 }

@@ -39,7 +39,18 @@ namespace emu88Player
 	{
 	public:
 		void setRouting(jucePlayer::AudioRouting* audio, jucePlayer::MidiInputRouting* midi)
-		{ m_audioRouting = audio; m_midiInputRouting = midi; }
+		{
+			m_audioRouting = audio;
+			m_midiInputRouting = midi;
+			if(m_midiInputRouting)
+			{
+				m_midiInputRouting->setBInputSelect(
+					m_sc88ProMidiInBFront.load(std::memory_order_acquire)
+						? jucePlayer::MidiInputBJack::Front : jucePlayer::MidiInputBJack::Rear);
+				m_midiInputRouting->setSc88ProBJackRoutingEnabled(
+					m_deviceModel == emu88Lib::DeviceModel::Sc88Pro);
+			}
+		}
 		jucePlayer::AudioRouting* audioRouting() const { return m_audioRouting; }
 		jucePlayer::MidiInputRouting* midiInputRouting() const { return m_midiInputRouting; }
 		Processor();
@@ -94,6 +105,9 @@ namespace emu88Player
 		// COMPUTER switch mode: DIN MIDI is applied by restarting the emulated SC-8850.
 		bool sc8850DinMidi() const { return m_sc8850DinMidi.load(std::memory_order_acquire); }
 		bool setSc8850DinMidi(bool _enabled);
+		// Host-side model of the SC-88Pro's mutually exclusive MIDI IN B front/rear mux.
+		bool sc88ProMidiInBFront() const { return m_sc88ProMidiInBFront.load(std::memory_order_acquire); }
+		bool setSc88ProMidiInBFront(bool _front);
 		uint8_t midiGroupCount() const { return midiPortCount(); }
 		// The standalone app can route SC-8850 DIN OUT 1 and OUT 2 to different Windows endpoints.
 		bool supportsSc8850DinMidiOutputEndpoints() const { return m_standaloneMidiOutputEndpoints; }
@@ -258,6 +272,7 @@ namespace emu88Player
 		std::vector<uint8_t> m_styleCardImage;
 		emu88Lib::DeviceModel m_deviceModel = emu88Lib::DeviceModel::Sc88Pro;
 		std::atomic<bool> m_sc8850DinMidi{false};
+		std::atomic<bool> m_sc88ProMidiInBFront{false};
 		bool m_standaloneMidiOutputEndpoints = false;
 		std::atomic<bool> m_separateSc8850DinMidiOutputs{false};
 		std::array<std::unique_ptr<juce::MidiOutput>, 2> m_sc8850DinMidiOutputs;

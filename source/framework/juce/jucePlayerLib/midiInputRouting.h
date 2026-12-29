@@ -4,6 +4,7 @@
 #include "juce_data_structures/juce_data_structures.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -12,6 +13,19 @@
 
 namespace jucePlayer
 {
+    enum class MidiInputBJack : uint8_t { Rear = 0, Front = 1 };
+
+    // The two physical SC-88Pro B jacks feed one logical B input. The inactive jack's
+    // events are suppressed before they reach the emulator's single B source.
+    constexpr uint8_t filterSc88ProBJackGroups(const uint8_t _groups,
+                                               const MidiInputBJack _deviceJack,
+                                               const MidiInputBJack _selectedJack,
+                                               const bool _enabled)
+    {
+        return _enabled && (_groups & 0x02) && _deviceJack != _selectedJack
+            ? static_cast<uint8_t>(_groups & ~0x02) : _groups;
+    }
+
     // Routes each MIDI input to selected destination groups; zero groups closes the input.
     class MidiInputRouting final : private juce::MidiInputCallback
     {
@@ -28,12 +42,17 @@ namespace jucePlayer
         uint8_t groups(const juce::String& _identifier) const;
         // Opens or closes the input to match, and remembers the choice.
         void setGroups(const juce::MidiDeviceInfo& _input, uint8_t _groups);
+        MidiInputBJack bJack(const juce::String& _identifier) const;
+        void setBJack(const juce::MidiDeviceInfo& _input, MidiInputBJack _jack);
+        void setBInputSelect(MidiInputBJack _selected) { m_bInputSelect.store(_selected, std::memory_order_release); }
+        void setSc88ProBJackRoutingEnabled(bool _enabled) { m_sc88ProBJackRoutingEnabled.store(_enabled, std::memory_order_release); }
 
     private:
         struct Route
         {
             juce::String name;
             uint8_t groups = 0;
+            MidiInputBJack bJack = MidiInputBJack::Rear;
         };
 
         void handleIncomingMidiMessage(juce::MidiInput* _source, const juce::MidiMessage& _message) override;
@@ -45,6 +64,8 @@ namespace jucePlayer
         Deliver m_deliver;
         mutable std::mutex m_mutex;
         std::map<juce::String, Route> m_routes; // by device identifier
+        std::atomic<MidiInputBJack> m_bInputSelect{MidiInputBJack::Rear};
+        std::atomic<bool> m_sc88ProBJackRoutingEnabled{false};
     };
 
     // Preserve source identity when converting timestamped JUCE input to engine events.

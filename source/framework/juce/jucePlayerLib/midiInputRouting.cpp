@@ -20,8 +20,11 @@ namespace jucePlayer
             for (const auto* input : saved->getChildWithTagNameIterator("INPUT"))
             {
                 const auto groups = static_cast<uint8_t>(input->getIntAttribute("groups") & m_allGroups);
-                if (groups)
-                    m_routes[input->getStringAttribute("identifier")] = {input->getStringAttribute("name"), groups};
+                const auto savedJack = input->getIntAttribute("bJack", static_cast<int>(MidiInputBJack::Rear));
+                const auto bJack = savedJack == static_cast<int>(MidiInputBJack::Front)
+                    ? MidiInputBJack::Front : MidiInputBJack::Rear;
+                m_routes[input->getStringAttribute("identifier")] =
+                    {input->getStringAttribute("name"), groups, bJack};
             }
         }
         // An input opened without a saved choice, from an older config or by --midi-in, plays group A
@@ -48,12 +51,29 @@ namespace jucePlayer
         const auto groups = static_cast<uint8_t>(_groups & m_allGroups);
         {
             const std::lock_guard lock(m_mutex);
-            if (groups)
-                m_routes[_input.identifier] = {_input.name, groups};
-            else
-                m_routes.erase(_input.identifier);
+            auto& route = m_routes[_input.identifier];
+            route.name = _input.name;
+            route.groups = groups; // Keep bJack while the endpoint is disabled.
         }
         m_manager.setMidiInputDeviceEnabled(_input.identifier, groups != 0);
+        persist();
+    }
+
+    MidiInputBJack MidiInputRouting::bJack(const juce::String& _identifier) const
+    {
+        const std::lock_guard lock(m_mutex);
+        const auto it = m_routes.find(_identifier);
+        return it != m_routes.end() ? it->second.bJack : MidiInputBJack::Rear;
+    }
+
+    void MidiInputRouting::setBJack(const juce::MidiDeviceInfo& _input, const MidiInputBJack _jack)
+    {
+        {
+            const std::lock_guard lock(m_mutex);
+            auto& route = m_routes[_input.identifier];
+            route.name = _input.name;
+            route.bJack = _jack;
+        }
         persist();
     }
 
@@ -62,12 +82,20 @@ namespace jucePlayer
         if (!_source || !m_deliver)
             return;
         uint8_t groups = GroupA;
+        auto jack = MidiInputBJack::Rear;
         {
             const std::lock_guard lock(m_mutex);
             if (const auto it = m_routes.find(_source->getIdentifier()); it != m_routes.end())
+            {
                 groups = it->second.groups;
+                jack = it->second.bJack;
+            }
         }
-        m_deliver(_message, groups);
+        groups = filterSc88ProBJackGroups(groups, jack,
+            m_bInputSelect.load(std::memory_order_acquire),
+            m_sc88ProBJackRoutingEnabled.load(std::memory_order_acquire));
+        if (groups)
+            m_deliver(_message, groups);
     }
 
     void MidiInputRouting::persist()
@@ -81,6 +109,7 @@ namespace jucePlayer
                 input->setAttribute("identifier", identifier);
                 input->setAttribute("name", route.name);
                 input->setAttribute("groups", route.groups);
+                input->setAttribute("bJack", static_cast<int>(route.bJack));
             }
         }
         m_config.setValue(g_configKey, &saved);

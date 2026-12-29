@@ -20,6 +20,7 @@ namespace emu88Player
 	{
 		constexpr auto g_deviceModelKey = "deviceModel";
 		constexpr auto g_sc8850DinMidiKey = "sc8850DinMidi";
+		constexpr auto g_sc88ProMidiInBFrontKey = "sc88ProMidiInBFront";
 		constexpr auto g_sc8850DinMidiOut1Key = "sc8850DinMidiOut1";
 		constexpr auto g_sc8850DinMidiOut2Key = "sc8850DinMidiOut2";
 		const char* sc8850DinMidiOutputKey(const uint8_t _port)
@@ -83,6 +84,8 @@ namespace emu88Player
 		if(configuredModel >= 0 && emu88Lib::isDeviceModelValue(static_cast<uint32_t>(configuredModel)))
 			m_deviceModel = static_cast<emu88Lib::DeviceModel>(configuredModel);
 		m_sc8850DinMidi.store(m_config->getBoolValue(g_sc8850DinMidiKey, false), std::memory_order_release);
+		m_sc88ProMidiInBFront.store(m_config->getBoolValue(g_sc88ProMidiInBFrontKey, false),
+			std::memory_order_release);
 
 		// A board is only selectable once every ROM the registry lists for it is
 		// present. If the configured one is not, start on the first that is
@@ -464,6 +467,8 @@ namespace emu88Player
 			m_device = std::move(replacementDevice);
 			m_engine = std::move(replacementEngine);
 			m_deviceModel = _model;
+			if(m_midiInputRouting)
+				m_midiInputRouting->setSc88ProBJackRoutingEnabled(_model == emu88Lib::DeviceModel::Sc88Pro);
 			if(_sc8850DinMidiOverride)
 				m_sc8850DinMidi.store(*_sc8850DinMidiOverride, std::memory_order_release);
 			m_separateSc8850DinMidiOutputs.store(
@@ -546,6 +551,28 @@ namespace emu88Player
 			std::memory_order_release);
 
 		m_config->setValue(g_sc8850DinMidiKey, _enabled);
+		m_config->saveIfNeeded();
+		return true;
+	}
+
+	bool Processor::setSc88ProMidiInBFront(const bool _front)
+	{
+		if(m_deviceModel != emu88Lib::DeviceModel::Sc88Pro)
+			return false;
+		if(m_sc88ProMidiInBFront.load(std::memory_order_acquire) == _front)
+			return true;
+
+		// The owner's manual says IN B Sel. takes effect after a power cycle. Rebuild only the
+		// emulated board; do not run factory initialization or overwrite user flash data.
+		if(isPoweredOn() && hasValidRom())
+			if(!replaceDevice(m_deviceModel, false, 0, false))
+				return false;
+
+		m_sc88ProMidiInBFront.store(_front, std::memory_order_release);
+		if(m_midiInputRouting)
+			m_midiInputRouting->setBInputSelect(
+				_front ? jucePlayer::MidiInputBJack::Front : jucePlayer::MidiInputBJack::Rear);
+		m_config->setValue(g_sc88ProMidiInBFrontKey, _front);
 		m_config->saveIfNeeded();
 		return true;
 	}

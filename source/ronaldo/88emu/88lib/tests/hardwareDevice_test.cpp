@@ -426,6 +426,17 @@ int main()
 	CHECK(analog.analogModel() == AnalogModel::None);
 
 #ifdef TEST_JUCE_INPUT
+	// The two physical B connectors are mutually exclusive. Only the selected jack's
+	// endpoint reaches logical port B; group A remains unaffected by the selector.
+	{
+		using Jack = jucePlayer::MidiInputBJack;
+		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x03, Jack::Front, Jack::Rear, true), 0x01u);
+		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x03, Jack::Rear, Jack::Rear, true), 0x03u);
+		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x02, Jack::Front, Jack::Rear, true), 0x00u);
+		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x05, Jack::Front, Jack::Rear, true), 0x05u);
+		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x03, Jack::Front, Jack::Rear, false), 0x03u);
+	}
+
 	// Live input is queued before the file player's discontinuity in the same block.
 	const auto notesAfterStop = [&](MidiEventSource source)
 	{
