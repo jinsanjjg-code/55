@@ -7,6 +7,8 @@ concurrency:
 
 on:
   push:
+    branches:
+      - main
     paths:
       # Shared build definitions and build/package scripts.
       - 'CMakeLists.txt'
