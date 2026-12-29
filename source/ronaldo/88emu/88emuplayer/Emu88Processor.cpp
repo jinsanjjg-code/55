@@ -53,7 +53,7 @@ namespace emu88Player
 
 	Processor::Processor()
 		: juce::AudioProcessor(BusesProperties()
-			.withInput("Audio Input", juce::AudioChannelSet::stereo(), false)
+			.withInput("Audio Input", juce::AudioChannelSet::stereo(), true)
 			.withOutput("Output", juce::AudioChannelSet::stereo(), true)),
 		  m_dataFolder(defaultDataFolder()),
 		  m_romFolder(standaloneLaunch && standaloneLaunch->has("rom-dir")
