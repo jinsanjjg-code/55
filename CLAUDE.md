@@ -30,7 +30,7 @@ The 88emu target is Windows x64 standalone and VST3. Do not treat a build for an
 Run these on the GitHub-hosted Windows x64 runner (normally through the dedicated workflow, not on the user's PC):
 
 ```powershell
-cmake --preset github-Windows -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --preset github-Windows -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -Dgearmulator_BUILD_JUCEPLUGIN_VST3=ON -Dgearmulator_BUILD_JUCEPLUGIN_Standalone=ON
 cmake --build build --config Release --target 88emuplayer_Standalone 88emuplayer_VST3 88EmuCli hardwareDevice_test --parallel 4
 ctest --test-dir build -C Release -R "^hardwareDevice$" --output-on-failure
 ```

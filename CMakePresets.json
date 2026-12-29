@@ -19,7 +19,9 @@
       },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
-      }
+      },
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64"
     },
     {
       "name": "github-base",
