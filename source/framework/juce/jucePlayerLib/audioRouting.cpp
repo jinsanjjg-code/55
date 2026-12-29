@@ -222,12 +222,10 @@ namespace jucePlayer
             }
         }
 
-        // Retain the requested bus capacity while keeping the endpoint unselected.
-        // No fallback: selecting a default input here would violate the explicit opt-in.
-        // When the caller is deliberately leaving input unselected, keep the
-        // manager's *fallback* input capacity at zero as well. A selected saved
-        // endpoint still restores from XML; a failed output restore must never
-        // fall back to opening a default microphone.
+        // Keep the processor bus available, but set the manager's default-device
+        // fallback input capacity to zero until the user explicitly selects an endpoint.
+        // An explicitly saved input device still restores from XML; failed output
+        // restoration must never silently open the computer's default microphone.
         const auto maxInputChannels = _leaveInputUnselected ? 0 : _inputChannels;
         return _manager.initialise(maxInputChannels, _outputChannels, state.get(), false);
     }
