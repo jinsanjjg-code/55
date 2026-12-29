@@ -430,6 +430,8 @@ namespace emu88Player
             if (auto* outputCombo = combo(comboId))
             {
                 const auto savedIdentifier = m_processor.sc8850DinMidiOutputIdentifier(port);
+                if (showSeparateDinOutputs && savedIdentifier.isNotEmpty())
+                    (void)m_processor.setSc8850DinMidiOutput(port, savedIdentifier); // Retry a previously disconnected endpoint on refresh.
                 int selected = 0;
                 for (int i = 0; i < midiOutputs.size(); ++i)
                     if (midiOutputs[i].identifier == savedIdentifier)

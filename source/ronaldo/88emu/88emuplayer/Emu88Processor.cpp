@@ -11,6 +11,8 @@
 #include "baseLib/filesystem.h"
 #include "baseLib/md5.h"
 
+#include <chrono>
+
 
 namespace emu88Player
 {
@@ -205,7 +207,6 @@ namespace emu88Player
 		if(m_dataRequestThread.joinable())
 			m_dataRequestThread.join();
 		m_sc8850DinMidiOutputStop.store(true, std::memory_order_release);
-		m_sc8850DinMidiOutputWake.notify_one();
 		if(m_sc8850DinMidiOutputThread.joinable())
 			m_sc8850DinMidiOutputThread.join();
 		{
@@ -561,8 +562,16 @@ namespace emu88Player
 		if(_port >= 2 || !m_standaloneMidiOutputEndpoints ||
 		   m_deviceModel != emu88Lib::DeviceModel::Sc8850 || !sc8850DinMidi())
 			return false;
-		if(sc8850DinMidiOutputIdentifier(_port) == _identifier)
-			return true;
+		const auto currentIdentifier = sc8850DinMidiOutputIdentifier(_port);
+		if(currentIdentifier == _identifier)
+		{
+			const std::lock_guard<std::mutex> lock(m_sc8850DinMidiOutputsMutex);
+			if(_identifier.isEmpty() || m_sc8850DinMidiOutputs[_port])
+				return true;
+			// The saved device may have been disconnected at startup and reconnected since.
+		}
+		if(_identifier.isNotEmpty() && sc8850DinMidiOutputIdentifier(1 - _port) == _identifier)
+			return false; // One Windows endpoint must not silently collapse both physical DIN outputs.
 
 		std::unique_ptr<juce::MidiOutput> replacement;
 		if(_identifier.isNotEmpty())
@@ -817,7 +826,6 @@ namespace emu88Player
 			packet.bytes[2] = _event.c;
 		}
 		m_sc8850DinMidiOutputWrite.store(write + 1, std::memory_order_release);
-		m_sc8850DinMidiOutputWake.notify_one();
 	}
 
 	void Processor::runSc8850DinMidiOutputThread()
@@ -830,13 +838,7 @@ namespace emu88Player
 			{
 				if(m_sc8850DinMidiOutputStop.load(std::memory_order_acquire))
 					break;
-				std::unique_lock<std::mutex> waitLock(m_sc8850DinMidiOutputWakeMutex);
-				m_sc8850DinMidiOutputWake.wait_for(waitLock, std::chrono::milliseconds(2), [this]
-				{
-					return m_sc8850DinMidiOutputStop.load(std::memory_order_acquire) ||
-					       m_sc8850DinMidiOutputRead.load(std::memory_order_relaxed) !=
-				       m_sc8850DinMidiOutputWrite.load(std::memory_order_acquire);
-				});
+				std::this_thread::sleep_for(std::chrono::milliseconds(1));
 				continue;
 			}
 

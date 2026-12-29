@@ -24,7 +24,6 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
-#include <condition_variable>
 #include <initializer_list>
 #include <memory>
 #include <mutex>
@@ -268,8 +267,6 @@ namespace emu88Player
 		alignas(64) std::atomic<uint32_t> m_sc8850DinMidiOutputRead{0};
 		std::atomic<bool> m_sc8850DinMidiOutputStop{false};
 		std::thread m_sc8850DinMidiOutputThread;
-		std::mutex m_sc8850DinMidiOutputWakeMutex;
-		std::condition_variable m_sc8850DinMidiOutputWake;
 		std::atomic<uint64_t> m_sc8850DinMidiOutputDropped{0};
 		std::atomic<bool> m_reverseOutputChannels{false};
 		std::atomic<float> m_outputGain{kUnityOutputGain};
