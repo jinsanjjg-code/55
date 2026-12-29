@@ -27,6 +27,10 @@ namespace emu88Lib
 		{
 			_board.m_midiOut.at(_channel) = _bytes;
 		}
+		static size_t sciPending(Sc8850& _board, const size_t _channel)
+		{
+			return _board.m_machine.sci(static_cast<unsigned>(_channel)).rx_pending();
+		}
 	};
 }
 
@@ -158,6 +162,10 @@ int main()
 		CHECK(board.isValid());
 		CHECK_EQ(static_cast<unsigned>(board.midiTransport()),
 		         static_cast<unsigned>(Sc8850::MidiTransport::Sci));
+		board.sciMidiIn(0, 0x90); // DIN IN 1 / logical group A -> SCI0.
+		board.sciMidiIn(1, 0x91); // DIN IN 2 / logical group B -> SCI1.
+		CHECK_EQ(Sc8850TestAccess::sciPending(board, 0), 1u);
+		CHECK_EQ(Sc8850TestAccess::sciPending(board, 1), 1u);
 
 		// The two physical TX channels must be returned independently, not merged.
 		Sc8850TestAccess::setSerialOutput(board, 0, {0x90, 60, 100});
