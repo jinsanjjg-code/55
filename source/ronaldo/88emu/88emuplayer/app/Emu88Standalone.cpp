@@ -404,7 +404,10 @@ namespace emu88Player
             const bool audioOverrides = options.has("audio-backend") || options.has("audio-device") ||
                 options.has("sample-rate") || options.has("buffer-size") || options.has("output-channels");
             config->setValue("audioSetup", &requestedAudio);
-            const auto error = holder->deviceManager.initialise(0, 2, &requestedAudio, !audioOverrides);
+            // The processor has an optional stereo input bus for the SC-88Pro AUDIO INPUT jacks.
+            // Keep the input count available even when the selected setup stores no input device;
+            // the user can select/disable the input in Audio settings.
+            const auto error = holder->deviceManager.initialise(2, 2, &requestedAudio, !audioOverrides);
             if (error.isNotEmpty())
                 throw std::runtime_error("Cannot open requested audio setup: " + error.toStdString());
             if (auto* device = holder->deviceManager.getCurrentAudioDevice())
