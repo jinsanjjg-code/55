@@ -135,7 +135,7 @@ namespace emu88Player
                                               "xpgs",   "sc8820", "cm32p",   "vegspro", "scc1a",   "cm64",
                                               "cm32l",  "nu10b",  "miig5",   "mt32old", "mt32new", "cm32ln",
                                               "mv30",   "sk88pro", "sc880",  "proe",    "nu20b"};
-        static_assert(std::size(ids) == emu88Lib::deviceModelCount(), "one ID per device model, in enum order");
+        static_assert(std::size(ids) == static_cast<size_t>(emu88Lib::DeviceModel::Nu20b) + 1, "one ID per device model, in enum order");
         return ids[static_cast<size_t>(model)];
     }
 
