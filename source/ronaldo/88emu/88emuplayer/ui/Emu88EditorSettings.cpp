@@ -84,9 +84,12 @@ namespace emu88Player
             const bool hasExplicitInput =
                 savedState->getStringAttribute("audioInputDeviceName").isNotEmpty() ||
                 savedState->getStringAttribute("audioDeviceName").isNotEmpty();
+            if (hasExplicitInput && !savedState->hasAttribute("audioDeviceInChans"))
+                savedState->setAttribute("audioDeviceInChans", "11");
+            // Restore the saved endpoint with its channel mask, but make any JUCE
+            // default-device fallback output-only if that endpoint is unavailable.
             const auto error =
-                holder->deviceManager.initialise(hasExplicitInput ? m_processor.getMainBusNumInputChannels() : 0,
-                                                 m_processor.getMainBusNumOutputChannels(), savedState.get(), true);
+                holder->deviceManager.initialise(0, m_processor.getMainBusNumOutputChannels(), savedState.get(), true);
             if (error.isNotEmpty())
                 juce::Logger::writeToLog("Unable to restore 88emuPlayer audio/MIDI settings: " + error);
         }
