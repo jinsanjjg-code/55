@@ -440,14 +440,14 @@ int main()
 		CHECK_EQ(output.size(), 2u); // Each parser completes its own SysEx, begun in the prior block.
 		if(output.size() == 2)
 		{
-			CHECK_EQ(output[0].port, 1u); CHECK_EQ(output[0].sysex.size(), 6u);
-			CHECK_EQ(output[0].sysex[0], 0xf0u); CHECK_EQ(output[0].sysex[1], 0x7eu);
-			CHECK_EQ(output[0].sysex[2], 0x7fu); CHECK_EQ(output[0].sysex[3], 0x09u);
-			CHECK_EQ(output[0].sysex[4], 0x01u); CHECK_EQ(output[0].sysex[5], 0xf7u);
-			CHECK_EQ(output[1].port, 0u); CHECK_EQ(output[1].sysex.size(), 11u);
-			CHECK_EQ(output[1].sysex[0], 0xf0u); CHECK_EQ(output[1].sysex[1], 0x41u);
-			CHECK_EQ(output[1].sysex[2], 0x10u); CHECK_EQ(output[1].sysex[3], 0x42u);
-			CHECK_EQ(output[1].sysex[10], 0xf7u);
+			const std::array<uint8_t, 6> expectedOut1{0xf0, 0x7e, 0x7f, 0x09, 0x01, 0xf7};
+			const std::array<uint8_t, 11> expectedOut2{0xf0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7f, 0x00, 0x41, 0xf7};
+			CHECK_EQ(output[0].port, 1u); CHECK_EQ(output[0].source, MidiEventSource::Device);
+			CHECK_EQ(output[0].sysex.size(), expectedOut1.size());
+			for(size_t i = 0; i < expectedOut1.size(); ++i) CHECK_EQ(output[0].sysex[i], expectedOut1[i]);
+			CHECK_EQ(output[1].port, 0u); CHECK_EQ(output[1].source, MidiEventSource::Device);
+			CHECK_EQ(output[1].sysex.size(), expectedOut2.size());
+			for(size_t i = 0; i < expectedOut2.size(); ++i) CHECK_EQ(output[1].sysex[i], expectedOut2[i]);
 		}
 		output.clear();
 		HardwareDeviceTestAccess::readMidiOut(device, output);
