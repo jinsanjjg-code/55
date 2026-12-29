@@ -53,7 +53,7 @@ namespace emu88Lib
 
 	Sc8850::Sc8850(std::vector<uint8_t> _cpuRom, std::vector<uint8_t> _programRom,
 				   std::vector<uint8_t> _dataRom, const std::vector<uint8_t>& _waveRom0,
-				   const std::vector<uint8_t>& _waveRom1, const bool _factoryReset)
+				   const std::vector<uint8_t>& _waveRom1, const bool _factoryReset, const MidiTransport _midiTransport)
 		: m_cpuRom(std::move(_cpuRom))
 		, m_programRom(std::move(_programRom))
 		, m_dataRom(std::move(_dataRom))
@@ -129,6 +129,7 @@ namespace emu88Lib
 			{ m_midiOut[channel].push_back(_value); });
 
 		m_valid = true;
+		m_midiTransport = _midiTransport;
 		reset();
 		if(_factoryReset) runFactoryReset();
 	}
@@ -259,15 +260,13 @@ namespace emu88Lib
 
 	void Sc8850::readMidiOut(std::vector<synthLib::SMidiEvent>& _output) { m_usb.readMidiOut(_output); }
 
-	void Sc8850::readPhysicalMidiOut(std::vector<uint8_t>& _output)
+	void Sc8850::readPhysicalMidiOut(std::array<std::vector<uint8_t>, 2>& _outputs)
 	{
-		// Physical routing is channel 0/TXD0 -> MIDI OUT 2 and channel 1/TXD1
-		// -> MTX1 -> MIDI OUT 1. BoardAdapter currently exposes one host output,
-		// so merge both physical transmitters while preserving their byte order.
-		for(const unsigned channel : {0u, 1u})
+		// Keep the two SCI transmitters separate: SCI0 drives MIDI OUT 2 and SCI1 drives MIDI OUT 1.
+		for(size_t channel = 0; channel < m_midiOut.size(); ++channel)
 		{
-			_output.insert(_output.end(), m_midiOut[channel].begin(), m_midiOut[channel].end());
-			m_midiOut[channel].clear();
+			_outputs[channel].clear();
+			_outputs[channel].swap(m_midiOut[channel]);
 		}
 	}
 
