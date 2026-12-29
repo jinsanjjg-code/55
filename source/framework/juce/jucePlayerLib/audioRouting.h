@@ -36,7 +36,8 @@ namespace jucePlayer
         juce::String routingWarning;
     };
     juce::String selectAudioDeviceType(juce::AudioDeviceManager& _manager, const juce::String& _type,
-                                       const int _outputChannels, const int _inputChannels = 0);
+                                       const int _outputChannels, const int _inputChannels = 0,
+                                       const bool _leaveInputUnselected = false);
     juce::String selectAudioOutputDevice(juce::AudioDeviceManager& _manager, const juce::String& _name);
     bool showAudioDeviceControlPanel(juce::AudioDeviceManager& _manager);
 
