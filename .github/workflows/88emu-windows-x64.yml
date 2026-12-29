@@ -65,10 +65,13 @@ jobs:
       - name: Configure 88emu only
         shell: pwsh
         run: |
-          cmake --preset github-Windows -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -Dgearmulator_BUILD_JUCEPLUGIN=ON -Dgearmulator_BUILD_JUCEPLUGIN_Standalone=ON -Dgearmulator_BUILD_JUCEPLUGIN_CLAP=OFF -Dgearmulator_BUILD_INSTALLER=OFF -Dgearmulator_COMPONENT_DSPBRIDGE=OFF -Dgearmulator_SYNTH_OSIRUS=OFF -Dgearmulator_SYNTH_OSTIRUS=OFF -Dgearmulator_SYNTH_VAVRA=OFF -Dgearmulator_SYNTH_GOLDFINGER=OFF -Dgearmulator_SYNTH_XENIA=OFF -Dgearmulator_SYNTH_NODALRED2X=OFF -Dgearmulator_SYNTH_JE8086=OFF -Dgearmulator_SYNTH_88EMU=ON -Dgearmulator_SYNTH_SXX330=OFF -Dgearmulator_SYNTH_OL3S=OFF -Dgearmulator_SYNTH_DIGISPACE=OFF -Dgearmulator_SYNTH_JADE=OFF -Dgearmulator_SYNTH_SONIQVX=OFF -Dgearmulator_SYNTH_NOVA=OFF
+          cmake --preset github-Windows -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -Dgearmulator_BUILD_JUCEPLUGIN=ON -Dgearmulator_BUILD_JUCEPLUGIN_Standalone=ON -Dgearmulator_BUILD_JUCEPLUGIN_CLAP=OFF -Dgearmulator_BUILD_INSTALLER=OFF -Dgearmulator_COMPONENT_DSPBRIDGE=OFF -Dgearmulator_SYNTH_OSIRUS=OFF -Dgearmulator_SYNTH_OSTIRUS=OFF -Dgearmulator_SYNTH_VAVRA=OFF -Dgearmulator_SYNTH_GOLDFINGER=OFF -Dgearmulator_SYNTH_XENIA=OFF -Dgearmulator_SYNTH_NODALRED2X=OFF -Dgearmulator_SYNTH_JE8086=OFF -Dgearmulator_SYNTH_88EMU=ON -Dgearmulator_SYNTH_SXX330=OFF -Dgearmulator_SYNTH_OL3S=OFF -Dgearmulator_SYNTH_DIGISPACE=OFF -Dgearmulator_SYNTH_JADE=OFF -Dgearmulator_SYNTH_SONIQVX=OFF -Dgearmulator_SYNTH_NOVA=OFF
 
       - name: Build 88emu standalone and CLI
-        run: cmake --build build --config Release --target 88emuplayer_Standalone 88EmuCli --parallel 4
+        run: cmake --build build --config Release --target 88emuplayer_Standalone 88EmuCli hardwareDevice_test --parallel 4
+
+      - name: Run hardware-device regression tests
+        run: ctest --test-dir build -C Release -R "^hardwareDevice$" --output-on-failure
 
       - name: Stage standalone package
         shell: pwsh
