@@ -1,0 +1,329 @@
+# 88emu AI Development Guide
+
+**Purpose:** This document is the working engineering reference for AI agents modifying the Roland Sound Canvas emulation in this repository. Read it together with the root [AGENTS.md](../../AGENTS.md) and [CLAUDE.md](../../CLAUDE.md) before changing 88emu code.
+
+**Status:** Living document. Hardware statements below are classified by evidence. The implementation notes describe the code state introduced by the control/audio-input work on 2026-12-29. Update this file whenever implementation or verification status changes. Do not silently turn an assumption into a hardware fact.
+
+---
+
+## 1. Project goal and non-negotiable rules
+
+The goal is a high-fidelity emulation of the original Roland SC-8850 and SC-88Pro hardware, including their control surfaces, display, MIDI behavior, tone generation, sample playback, effects, audio routing, and firmware-visible timing.
+
+1. **Accuracy is the priority.** Do not reduce emulation fidelity to optimize for mobile devices or for an assumed low-performance target. The primary deliverable is Windows x64; performance decisions must be based on measured results on the target build and representative workload.
+2. **Preserve real firmware behavior.** Panel controls should normally be delivered through the emulated matrix/direct input pins and scanned by the original firmware. Do not replace firmware menu logic with host-side shortcuts.
+3. **Do not invent hardware behavior.** Every behavior must be supported by an owner/service manual, a schematic, ROM evidence, a measured unit, or an explicit and clearly labelled approximation. If a detail is unknown, leave it as a documented gap rather than guessing.
+4. **Separate evidence from emulation policy.** A convenient host/UI behavior is not automatically the original hardware behavior. Label each approximation in code and this guide.
+5. **Do not commit copyrighted ROM images.** ROMs belong in the user's configured ROM directory or private Library, never in Git. Tests should use synthetic data or small hand-built test programs, not redistributed ROM dumps. Record hashes/manifest references when needed, not ROM bytes.
+6. **GitHub is the canonical workspace.** Follow the root AGENTS.md and CLAUDE.md: work on a feature branch, build/test with GitHub Actions hosted runners, preserve cache reuse, and report the real run and artifact status. The user's PC is for final hands-on validation, not the build server.
+7. **Keep both product formats in view.** 88emu is intended to produce the Windows x64 standalone application and VST3 plugin. Do not report one as delivered when only the other was built or packaged. Inspect the current workflow and target list before claiming either product.
+8. **Do not claim full hardware accuracy from a compile.** A successful compile, a unit test, and a runtime comparison with an actual unit are three different levels of evidence.
+
+## 2. Evidence hierarchy and confidence labels
+
+Use this hierarchy when resolving behavior:
+
+| Level | Evidence | How to use it |
+|---|---|---|
+| A | Original Roland service schematic, wiring diagram, service notes, or measured electrical behavior | Preferred for pin-level wiring, polarity, timing, service modes, and circuit behavior. |
+| B | Original Roland owner manual or MIDI implementation chart | Preferred for user-visible controls, supported functions, connector behavior, operating modes, MIDI messages, and advertised specifications. |
+| C | ROM/firmware analysis tied to a verified ROM image | Use to identify scan routines, tables, protocol state, and firmware choices. Record address/pattern/hash evidence so another developer can reproduce it. |
+| D | Runtime comparison with a known-good physical unit | Essential for calibration, timing, analog behavior, and final compatibility. Record setup and test cases. |
+| E | Existing emulator implementation and tests | Useful as the current model, but not proof that the model matches the physical unit. |
+| F | Forum posts, third-party descriptions, intuition, or a convenient UI assumption | Leads only. Verify before implementation. |
+
+Use these terms in code comments, issues, and this document:
+
+- **Confirmed:** directly supported by level A-D evidence.
+- **Implemented approximation:** deliberately simplified behavior; document what is omitted.
+- **Unverified:** plausible but not validated against authoritative evidence or physical hardware.
+- **Not implemented:** a known missing feature.
+- **Regression-tested:** a specific automated test covers the behavior. This does not imply physical hardware validation.
+
+For every new emulation behavior, write down: (1) the hardware fact, (2) the source/evidence, (3) the software path that reproduces it, (4) the test, and (5) remaining uncertainty.
+
+## 3. Primary hardware references
+
+Keep links to the original documentation close to the engineering notes:
+
+- [Roland SC-88Pro Owner's Manual (official Roland PDF)](https://static.roland.com/assets/media/pdf/SC-88PRO_OM.pdf)
+- [Roland SC-8850 Owner's Manual (official Roland PDF)](https://static.roland.com/assets/media/pdf/SC-8850_OM.pdf)
+- [SC-8850 Service Notes (PDF mirror)](https://www.synfo.nl/servicemanuals/Roland/ROLAND_SC-8850_SERVICE_NOTES.pdf)
+
+The SC-8850 Service Notes link is a third-party mirror, not a Roland-hosted URL. Prefer an original service document or a verified scan when one is available. Check the document revision/page before relying on it.
+
+Useful source sections:
+
+- SC-88Pro Owner's Manual: front/rear panel descriptions; MIDI connector and routing modes; effect controls; external audio input; MIDI Implementation Chart; Specifications.
+- SC-8850 Owner's Manual: VALUE encoder, EDIT/DRUM/EFFECT screens, INST MAP, F1-F4, part controls, MIDI implementation, utility and factory initialization.
+- SC-8850 Service Notes: Test Mode; test 3 Switch/LED; test 4 LCD/Encoder; test 5 MIDI; test 7 Sound; test 8 EFX; test 9 Factory Data Load; block diagram, wiring diagram, and circuit diagrams.
+
+Do not quote a manual based on a search snippet alone. Open the source and inspect the relevant page/diagram before changing code.
+
+## 4. Hardware architecture and code map
+
+### SC-8850
+
+The SC-8850 implementation models an SH7016-based board (28.224 MHz), two XP tone generators, the LSP effects processor, the TC160G22AF gate array, USB/MIDI controller behavior, and a 160×64 SED1335-compatible LCD path.
+
+Important files:
+
+- `source/ronaldo/88emu/88lib/boards/sc8850.h` — public board API, button enum, chip/memory map notes, MIDI transport API.
+- `source/ronaldo/88emu/88lib/boards/sc8850.cpp` — SH2 bus devices, gate-array behavior, panel scan events, encoder input, LCD DMA, LEDs, SCI/USB input.
+- `source/ronaldo/88emu/88lib/mcu/sc8850_submcu.h/.cpp` — high-level emulation of the sub-MCU/USB MIDI monitor.
+- `source/ronaldo/88emu/88lib/hardwareDevice.h/.cpp` — host-facing audio/MIDI/control adapter.
+- `source/ronaldo/88emu/88emuplayer/ui/Emu88EditorPanel.cpp` — pointer/keyboard mapping to panel input.
+- `source/ronaldo/88emu/88emuplayer/ui/Emu88EditorBindings.h` — skin control and shortcut bindings.
+- `source/ronaldo/88emu/88emuplayer/ui/Emu88EditorLcd.h` — display rendering adapter.
+
+Board facts already represented in source comments and the service documentation:
+
+- Main panel switches SW1-SW19 are scanned as a 4-row × 6-column matrix (SS0-SS3 × PD0-PD5).
+- PREVIEW and VALUE PUSH are not extra diode-matrix switches: they enter through separate direct gate-array inputs.
+- The six panel LEDs are active-low firmware outputs represented in the UI as EDIT, DRUM, EFFECTS, SHIFT, SOLO, and MUTE.
+- The LCD is 160×64 and uses a SED1335-compatible controller. The board transfers display data using DMA.
+- The VALUE rotary encoder is separate from the panel switch matrix. Its push switch is a separate signal.
+- The board exposes both USB virtual-cable input and SCI/serial MIDI input APIs. A host adapter must not silently conflate those physical paths.
+
+Current software notes:
+
+- `Sc8850Button` is the canonical bitmap enum; preserve its ordering because callers use bit positions.
+- `Sc8850::setButtons()` feeds matrix state. `Sc8850::turnEncoder()` feeds encoder motion. `Sc8850::ValuePush` represents the direct encoder switch.
+- `HardwareDevice::setPanelButtons()` and `turnPanelEncoder()` queue panel changes for the audio thread; do not call board CPU/matrix methods directly from the UI thread.
+- `Sc8850::setMidiTransport(Usb/Sci)` exists at board level. Verify the firmware boot selector, physical connector behavior, and host-side routing before claiming the selector is fully exposed.
+
+Service-mode verification priority:
+
+1. Test 3: compare every switch state and LED state with the service-mode test.
+2. Test 4: validate LCD patterns and VALUE encoder contrast direction/step behavior.
+3. Test 5: verify MIDI input/output and transport selection.
+4. Test 7/8: compare sound generation and effects test modes.
+5. Test 9: verify factory/user data reload behavior.
+
+Do not infer exact LCD contrast from UI brightness. It is a physical/service-mode adjustment and currently is not a verified visual equivalent.
+
+### SC-88Pro
+
+The SC-88Pro implementation models the H8/510-based main processor, panel sub-MCU/gate-array interfaces, XP3 tone generator, LSP effects processor, and character LCD.
+
+Important files:
+
+- `source/ronaldo/88emu/88lib/boards/sc88pro.h/.cpp` — H8 memory map, panel matrix, sub-MCU interface, LEDs, LCD controller, XP3/LSP rendering.
+- `source/ronaldo/88emu/88lib/mcu/sc88_submcu.h/.cpp` — high-level emulation of sub-MCU MIDI/panel protocol.
+- `source/ronaldo/88emu/88lib/hardwareDevice.h/.cpp` — host-facing audio/MIDI/control adapter.
+- `source/ronaldo/88emu/88emuplayer/ui/Emu88EditorPanel.cpp` — panel interaction and UI event ordering.
+- `source/ronaldo/88emu/88emuplayer/ui/Emu88EditorBindings.h` — button/shortcut mapping.
+
+Confirmed panel and connector behavior:
+
+- The panel is scanned as a 4×8 switch matrix.
+- POWER is a supply switch, not a matrix key. Do not make the POWER bitmap position appear to the emulated firmware as a real key.
+- SC-88 MAP and SC-55 MAP select instrument maps. ALL and MUTE have their expected panel role.
+- Part, instrument, level, pan, reverb, chorus, key shift, and MIDI channel controls are represented by paired panel keys.
+- The two printed DELAY positions are dummy matrix positions. DELAY is selected with the documented SC-88 MAP + KEY SHIFT chord. Do not implement those dummy positions as independent working switches.
+- The lower paired buttons are mode-dependent: USER INST / SELECT selects the user-instrument context; the lower buttons then control vibrato or effect/parameter values according to the selected mode.
+- MIDI IN B has front and rear connectors, but only one is selected at a time by IN B Select. Do not accept both as independent active MIDI inputs unless the hardware selector is explicitly set to a merge/routing mode supported by evidence.
+- Documented MIDI routing modes include Standard A→Group A / B→Group B, X-connect, Merge→A, Merge→B, and A only. Preserve port/group identity when routing.
+- The rear panel has stereo AUDIO INPUT (L/R) jacks and an input-volume knob, in addition to OUTPUT 1 and OUTPUT 2. The unit's advertised specification lists four output jacks.
+
+Software-specific notes:
+
+- `Sc88ProButton` in `sc88pro.h` is the authoritative bitmap enumeration. Keep dummy positions dummy.
+- The `subMcuRead(SmPanelData)` / `subMcuWrite(SmPanelData)` path implements the original matrix scan interface. Prefer exercising this path over adding a host-side menu model.
+- SC-88Pro has no SC-8850-style VALUE encoder. The host-side dial method must not accidentally make a Pro panel appear to have one.
+- The board's H8 LCD busy delay is currently a small timing approximation (the current constant is documented in `sc88pro.cpp`). Do not change it without a measured timing trace or firmware evidence.
+- The SC-88 sub-MCU is currently high-level emulation, not execution of a verified sub-MCU ROM. Keep that limitation explicit in all accuracy claims.
+
+## 5. Host audio input implementation (current baseline)
+
+The SC-88Pro manual documents stereo rear AUDIO INPUT jacks and a physical input-volume knob. This feature was missing from the host/device contract and the standalone processor previously declared an output-only bus.
+
+The current baseline now implements:
+
+1. `HardwareDevice::getChannelCountIn()` returns 2 for exactly `DeviceModel::Sc88Pro`, and 0 for all other models.
+2. `HardwareDevice::processAudio()` receives the host input array. For SC-88Pro only, input channel 0 is added to output channel 0 and input channel 1 to output channel 1 after the synth's output chain.
+3. `Processor` declares an optional stereo `Audio Input` bus, disabled by default. The main output remains stereo.
+4. `isBusesLayoutSupported()` accepts either a disabled input bus or a stereo input bus; it continues to reject other input/output layouts.
+5. `Processor::processBlock()` obtains input and output views with JUCE's `getBusBuffer()`. Clear/process/gain/limiter/record/reverse operations must use the output bus view, not clear the whole combined process buffer before reading the input view.
+6. The input path is a unity-gain dry feed-through. It is deliberately outside the emulated synth DAC/output circuit, because the SC-88Pro external input is a separate line-input path.
+
+**Known limitations of this baseline:**
+
+- The real input-volume potentiometer range/taper/calibration has not been measured or modelled.
+- Input-specific effects/routing behavior has not been proved to match the real unit; do not claim that the current path is effect-processed.
+- The optional JUCE input bus is disabled by default. A host or standalone audio setup must enable stereo input before audio reaches it. Verify that the standalone audio-settings UI exposes/enables this bus on Windows; the compile test alone does not prove it.
+- Verify input/output latency, clipping/headroom, mono-input behavior, and whether the real module mixes its input before/after any internal circuitry against the manual and a physical unit.
+- The current automated test proves the host/device stereo channel contract and unity dry mix, not analog gain calibration.
+
+Do not broaden input channels to SC-8850, SC-880, VE-GS Pro, SK-88Pro, or another model merely because it shares some board code. Add model-specific input only after confirming the physical connectors and signal path.
+
+## 6. Panel input architecture and timing contract
+
+The normal control path is:
+
+```text
+RML skin pointer/keyboard event
+  -> Editor::setPointerButton / setKeyboardButton
+  -> Editor::sendButtons / HardwareDevice::turnPanelEncoder
+  -> HardwareDevice thread-safe pending command queue
+  -> collectPanelCommands() on audio thread
+  -> applyDuePanelCommand()
+  -> Sc8850::setButtons / Sc8850::turnEncoder
+     or Sc88Pro::setButtons()
+  -> firmware/gate-array scan
+  -> LCD and LED state returned via DisplaySnapshot
+  -> UI renders firmware-owned state
+```
+
+Rules:
+
+- Do not modify RML DOM from an audio/MIDI callback. Use the established message-thread dispatch pattern.
+- Do not call board methods directly from mouse callbacks. Use `HardwareDevice` queue entry points.
+- Do not skip the firmware scan for a physical panel action.
+- `g_minimumPanelEdgeSamples` currently keeps a press/release edge visible to the firmware even when the UI gesture completes within one host audio block. Preserve this unless a board-specific scan period is measured and the behavior is intentionally refined.
+- The SC-8850 VALUE push switch and encoder rotation are separate input signals. A valid push+turn interaction must keep the push switch asserted while encoder detents are queued; it must not convert all drags into turn-only input.
+- The SC-8850 UI now asserts `Sc8850Button::ValuePush` on pointer down for the VALUE knob, allowing the subsequent drag/change events to reach the firmware while ENCSW is held. Document-wide mouse-up releases the button. A click still schedules a short post-release pulse so the firmware sees a scan-visible push.
+- The SC-880 dial retains its previous click-only push behavior. Do not generalize the SC-8850 gesture change to the SC-880 without separate evidence.
+- Keyboard equivalents should be tested for simultaneous press/turn as well (for example, holding the mapped VALUE push key while moving the knob, where supported).
+
+## 7. MIDI routing and firmware boundaries
+
+Do not flatten the Sound Canvas MIDI architecture into a single undifferentiated port.
+
+- SC-88Pro supports two logical part groups (A/B); the SC-8850 USB interface exposes four virtual cables (A-D), one per part group.
+- Preserve `SMidiEvent::port` all the way from host input through the device to MIDI output.
+- SC-88Pro connector selection and routing modes are distinct concerns: physical IN B front/rear selector, logical A/B group mapping, X-connect/merge modes, and MIDI OUT/THRU behavior must be modelled independently.
+- SC-8850 has USB and SCI serial paths. Board-level API support does not prove the host integration currently selects the correct path. Trace the host route, device API call, interrupt/firmware consumer, and output path before changing it.
+- Sub-MCU high-level emulation is a compatibility boundary. If replacing HLE with instruction-level emulation, first establish the ROM identity, boot protocol, timing, and deterministic integration tests.
+
+## 8. Regression tests and verification
+
+### Automated tests
+
+The main integration test is:
+
+- Source: `source/ronaldo/88emu/88lib/tests/hardwareDevice_test.cpp`
+- Target: `hardwareDevice_test`
+- CTest name: `hardwareDevice`
+- CMake registration: `source/ronaldo/88emu/88lib/CMakeLists.txt`
+
+Current tests cover several transport/board concerns and the SC-88Pro low-level LED/matrix/display-enable behavior. The 2026-12-29 changes add audio-input regression coverage:
+
+- SC-88Pro advertises exactly two input channels.
+- A stereo input buffer is mixed into the left/right output at unity when the board is selected.
+- SC-8850 advertises zero input channels and does not leak a supplied host buffer into its output.
+- These tests use no copyrighted Sound Canvas ROM data; constructor validity is not required for testing the device's input-channel contract.
+
+Run the focused test on the Windows x64 hosted runner:
+
+```powershell
+cmake --build build --config Release --target hardwareDevice_test --parallel 4
+ctest --test-dir build -C Release -R "^hardwareDevice$" --output-on-failure
+```
+
+The dedicated workflow must configure with `-DBUILD_TESTING=ON`, build `hardwareDevice_test`, and run the CTest case. Do not use a successful standalone compile as a substitute for the regression test.
+
+### Manual / physical verification checklist
+
+Automated tests do not validate the RML gesture or the real analog hardware path. On a Windows x64 build:
+
+**SC-8850 panel**
+- Confirm every matrix key and LED against service Test 3.
+- Turn VALUE one detent at a time, then press VALUE without turning.
+- Press and hold VALUE while rotating; verify firmware coarse edit behavior, including the documented multi-step effect (where applicable).
+- Test a very short click and ensure the push event is not lost.
+- Enter service Test 4 and compare LCD pattern selection and encoder-controlled contrast direction.
+- Verify EDIT/DRUM/EFFECTS/SHIFT/SOLO/MUTE LED correspondence.
+
+**SC-88Pro panel and routing**
+- Verify all matrix keys; POWER must remain a supply switch, not a matrix key.
+- Verify the two dummy DELAY positions do not act as independent keys.
+- Verify SC-88 MAP + KEY SHIFT selects the documented Delay behavior.
+- Verify USER INST/SELECT mode-dependent lower controls.
+- Test Standard, X-connect, Merge-to-A, Merge-to-B, and A-only routing with identifiable port A/B MIDI data.
+- Verify the IN B Front/Rear selector makes only the selected connector active.
+
+**SC-88Pro audio input**
+- Enable stereo input in the standalone audio-device settings or DAW host.
+- Feed a low-level stereo signal into the input bus with the Sound Canvas idle; confirm the dry input appears at the corresponding output channels.
+- Play a synth note simultaneously and confirm the input is summed with the module output.
+- Check headroom/clipping and latency at several host buffer sizes.
+- Compare with a physical SC-88Pro and record the input-volume knob position, source level, output level, and any processing/routing differences.
+- Verify input bus can remain disabled for every non-Pro model.
+
+For hardware comparisons, record exact host sample rate, block size, audio interface, input/output gain, panel settings, ROM hashes, and a repeatable MIDI/audio stimulus.
+
+## 9. Known gaps and next priorities
+
+These are known open items, not permission to invent behavior:
+
+| Item | Current status | Next evidence/action |
+|---|---|---|
+| SC-88Pro stereo host input | Unity dry feed-through implemented and covered by device regression test | Validate JUCE standalone bus enablement, real level/taper, latency, and the physical input signal path. |
+| SC-8850 VALUE push+turn | Pointer gesture now holds ENCSW during rotation | Add a GUI-level event test if the RML test harness supports it; verify coarse edit against service/owner docs and hardware. |
+| SC-8850 physical VOLUME pot | Host output gain exists, but it is not the original hardware pot's measured curve | Find schematic/ADC or firmware evidence; compare physical gain at repeatable knob positions. |
+| SC-88Pro input-volume knob | Not modelled as the hardware potentiometer | Measure curve and determine whether it is in analog input gain or another path. |
+| SC-88Pro front/rear MIDI IN B | Manual documents mutually exclusive selection; complete host UI/physical route fidelity remains unverified | Trace sub-MCU and firmware selection; test both connector cases and state persistence. |
+| SC-88Pro MIDI A/B routing modes | Manual documents modes; ensure end-to-end implementation matches each mode | Trace firmware settings, two UARTs, ports, and each routing mode with test vectors. |
+| SC-8850 USB/SCI selector | Board supports Usb/Sci APIs; host adapter path needs end-to-end verification | Confirm rear selector, ADC/pin polarity, sub-MCU boot choice, and host mapping. |
+| SC-8850 LCD contrast | Service Test 4 adjusts contrast with VALUE encoder; UI does not model analog contrast | Determine whether there is a firmware-visible value or physical-only voltage control. |
+| SC-88Pro LCD busy timing | Current delay is a documented heuristic, not measured timing | Capture busy/read traces or derive exact timing from controller/firmware tests. |
+| Sub-MCU execution | SC-88Pro and SC-8850 use high-level emulation in parts of the control/MIDI path | Keep protocol tests; replace HLE only with verified ROM evidence and timing/boot tests. |
+| Full panel workflow coverage | Existing test exercises low-level SC-88Pro matrix/LED wiring; no comprehensive physical panel workflow suite | Add focused board-level tests for SC-8850 scan edges, direct inputs, LED ports, and menu-level firmware reactions. |
+
+Recommended order after this change:
+
+1. Confirm the new Windows CI test passes and verify the SC-8850 VALUE gesture on a Windows runtime.
+2. Validate SC-88Pro host input bus availability in standalone and in a DAW; perform a physical unit comparison.
+3. Build end-to-end SC-88Pro connector/routing tests (A/B routing modes and B Front/Rear selection).
+4. Add SC-8850 service Test 3/Test 4 test vectors for matrix, direct switches, LEDs, and encoder.
+5. Measure physical input/volume curves and LCD busy timing before modelling them.
+6. Address the SC-8850 USB/SCI host selector and sub-MCU HLE only after tracing the complete firmware path.
+
+## 10. Change checklist for future AI agents
+
+Before coding:
+
+- [ ] Read root `AGENTS.md`, `CLAUDE.md`, and this guide.
+- [ ] Identify the exact model, board variant, panel variant, and host product affected.
+- [ ] Locate the relevant manual/service page/schematic/ROM evidence. Record the source and confidence.
+- [ ] Trace the full path from physical connector/button to firmware-visible bus/API and back to UI/audio.
+- [ ] Inspect existing tests and the dedicated Windows x64 workflow; preserve cache and path filters.
+- [ ] Work on a feature branch. Never upload ROM bytes.
+
+During coding:
+
+- [ ] Preserve device-specific behavior; do not share a panel mapping unless the wiring is proven shared.
+- [ ] Keep UI callbacks on the UI thread and board mutation on the audio/device thread via the queue.
+- [ ] Keep audio input and output bus indexing explicit. Never clear the combined JUCE process buffer before reading active input channels.
+- [ ] Add a focused regression test with deterministic synthetic input whenever possible.
+- [ ] Comment approximations and list omitted hardware behavior.
+- [ ] Update this guide in the same change if facts, architecture, commands, tests, or open gaps change.
+
+Before finishing:
+
+- [ ] Build the smallest relevant 88emu targets on the GitHub-hosted Windows x64 runner.
+- [ ] Run the focused CTest cases and inspect their logs.
+- [ ] Check the exact workflow run, cache result, package step, and artifact upload status.
+- [ ] Compare the diff against hardware evidence; verify no dummy key/pin or port mapping was inadvertently enabled.
+- [ ] Open a PR with changed files, test evidence, known limitations, and the physical tests still required.
+- [ ] Do not claim physical hardware validation unless a real unit was actually tested.
+
+---
+
+## Appendix A. Quick path reference
+
+| Concern | Primary location |
+|---|---|
+| Device host contract (audio/MIDI/panel queue) | `source/ronaldo/88emu/88lib/hardwareDevice.h/.cpp` |
+| SC-8850 hardware | `source/ronaldo/88emu/88lib/boards/sc8850.h/.cpp` |
+| SC-88Pro hardware | `source/ronaldo/88emu/88lib/boards/sc88pro.h/.cpp` |
+| SC-8850 sub-MCU HLE | `source/ronaldo/88emu/88lib/mcu/sc8850_submcu.h/.cpp` |
+| SC-88 sub-MCU HLE | `source/ronaldo/88emu/88lib/mcu/sc88_submcu.h/.cpp` |
+| Player audio buses and callback | `source/ronaldo/88emu/88emuplayer/Emu88Processor.cpp/.h` |
+| Panel events / RML integration | `source/ronaldo/88emu/88emuplayer/ui/Emu88EditorPanel.cpp` |
+| Button maps and shortcuts | `source/ronaldo/88emu/88emuplayer/ui/Emu88EditorBindings.h` |
+| LCD snapshots / rendering | `source/ronaldo/88emu/88emuplayer/ui/Emu88EditorLcd.h` |
+| Hardware/device regression | `source/ronaldo/88emu/88lib/tests/hardwareDevice_test.cpp` |
+| Test registration | `source/ronaldo/88emu/88lib/CMakeLists.txt` |
+| Focused Windows build/test | `.github/workflows/88emu-windows-x64.yml` |
