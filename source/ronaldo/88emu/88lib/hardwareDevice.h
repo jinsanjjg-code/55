@@ -43,6 +43,8 @@ namespace emu88Lib
 		bool fastBoot = false;
 		// Held switches at power-on; bypass automatic initialization and intro skipping.
 		uint64_t initialPanelButtons = 0;
+		// The SC-8850 COMPUTER switch's DIN MIDI position (two SCI ports, groups A/B).
+		bool sc8850DinMidi = false;
 	};
 
 	// Runs a board and exposes audio, MIDI and front-panel snapshots.
@@ -175,6 +177,11 @@ namespace emu88Lib
 		std::unique_ptr<Mv30> m_mv30;
 		std::unique_ptr<ProE> m_proe;
 		std::unique_ptr<synthLib::MidiRateLimiter> m_sc55MidiIn;
+		std::array<synthLib::MidiBufferParser, 2> m_sc8850MidiOut{
+			synthLib::MidiBufferParser{synthLib::MidiEventSource::Device},
+			synthLib::MidiBufferParser{synthLib::MidiEventSource::Device}};
+		std::array<std::vector<uint8_t>, 2> m_sc8850MidiOutBytes;
+		std::array<std::vector<synthLib::SMidiEvent>, 2> m_sc8850MidiOutEvents;
 		std::array<synthLib::MidiBufferParser, 2> m_sc88ProMidiOut{
 			synthLib::MidiBufferParser{synthLib::MidiEventSource::Device},
 			synthLib::MidiBufferParser{synthLib::MidiEventSource::Device}};
