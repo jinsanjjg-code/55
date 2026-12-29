@@ -237,6 +237,8 @@ namespace emu88Player
 		std::atomic<float> m_outputGain{kUnityOutputGain};
 		std::atomic<bool> m_limiterEnabled{true};
 		synthLib::StereoPeakLimiter m_outputLimiter;
+		// JUCE may alias matching input/output buses in processBlock; preserve line input before clearing output.
+		juce::AudioBuffer<float> m_stereoInputScratch;
 		std::atomic<int> m_resamplerMode{static_cast<int>(synthLib::Resampler::Mode::MameHq)};
 		emu88Lib::AnalogOutputMode m_analogOutputMode = emu88Lib::AnalogOutputMode::Off;
 		std::atomic<bool> m_portMidiEnabled{true};
