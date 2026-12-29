@@ -369,7 +369,8 @@ namespace emu88Player
 		return true;
 	}
 
-	bool Processor::replaceDevice(const emu88Lib::DeviceModel _model, const bool _persistModel, const uint64_t heldButtons)
+	bool Processor::replaceDevice(const emu88Lib::DeviceModel _model, const bool _persistModel,
+	                              const uint64_t heldButtons, const bool _runFactoryReset)
 	{
 		if(!emu88Lib::isDeviceModelValue(static_cast<uint32_t>(_model)))
 			return false;
@@ -379,6 +380,8 @@ namespace emu88Player
 		(void)emu88Lib::RomLoader::rescan();
 
 		auto boot = bootOptions();
+		if(!_runFactoryReset)
+			boot.factoryReset = false; // A hardware-switch power cycle must not erase user flash settings.
 		boot.initialPanelButtons = heldButtons;
 		auto replacementDevice =
 			std::make_unique<emu88Lib::HardwareDevice>(createDeviceParams(_model), boot, m_pcmCard, m_styleCard);
@@ -479,7 +482,7 @@ namespace emu88Player
 		// The rear COMPUTER switch is sampled at power-on. Reboot a valid running board
 		// so the new ADC strap is observed before firmware starts; save the preference
 		// even when the ROM set is unavailable and the board is currently off.
-		if(isPoweredOn() && hasValidRom() && !restartDevice())
+		if(isPoweredOn() && hasValidRom() && !replaceDevice(m_deviceModel, false, 0, false))
 		{
 			m_sc8850DinMidi = previous;
 			m_config->setValue(g_sc8850DinMidiKey, previous);
