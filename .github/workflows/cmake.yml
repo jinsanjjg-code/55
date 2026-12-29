@@ -1,6 +1,18 @@
 name: CMake
 
-on: [push, pull_request]
+on:
+  push:
+    paths-ignore:
+      - 'source/ronaldo/88emu/**'
+      - 'doc/readme/88emuPlayer.md'
+      - '.github/workflows/88emu-windows-x64.yml'
+      - '.github/workflows/cmake.yml'
+  pull_request:
+    paths-ignore:
+      - 'source/ronaldo/88emu/**'
+      - 'doc/readme/88emuPlayer.md'
+      - '.github/workflows/88emu-windows-x64.yml'
+      - '.github/workflows/cmake.yml'
 
 env:
   BUILD_TYPE: Release

@@ -9,7 +9,7 @@
 1. Put a complete ROM set in the player's data folder, or a subfolder such as `roms/SC-88Pro`.
 2. Start 88emuPlayer and choose a device from the device selector. Missing-ROM entries show the required files, sizes and known MD5 hashes.
 3. In **Settings → Audio**, select an output and adjust the buffer size if necessary.
-4. Add a supported song to the playlist, or give a MIDI input a part group in **Settings → MIDI**. Let the device finish booting before sending notes; **Fast Boot** can do this before the panel opens.
+4. Add a supported song to the playlist, or open **Settings → MIDI** and enable one or more Part Group buttons (A–D) beside a MIDI input to connect and route that device. Clear all of its groups to disconnect it. Use **Refresh** after connecting or disconnecting a MIDI device while the player is running. Let the device finish booting before sending notes; **Fast Boot** can do this before the panel opens.
 
 **macOS may block the first launch.** macOS quarantines programs downloaded from the internet and can refuse to open 88emuPlayer or 88EmuCli the first time, saying it could not verify them. Open **System Settings → Privacy & Security**, scroll down to **Security**, click **Open Anyway** next to the message about the program, and confirm. This is needed once per program; for 88EmuCli, run it once in Terminal first so that the message appears. On macOS 14 and earlier, Control-clicking the app in Finder and choosing **Open** also works.
 

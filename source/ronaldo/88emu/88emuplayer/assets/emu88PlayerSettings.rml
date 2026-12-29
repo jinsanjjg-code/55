@@ -134,7 +134,10 @@
 					<div class="hardwareField hardwareMidiOutput"><label>Output</label><combo id="midiOutputDevice" popup="window"/></div>
 					<div id="btPortMidi" class="hardwareChoice hardwarePortMidi"><button id="button" class="settings-checkbox"/><label>Enable Virtual Port</label></div>
 				</div>
-				<div class="hardwareInputLabel">MIDI inputs and the part groups they play</div>
+				<div class="hardwareMidiInputHeader">
+                    <div class="hardwareInputLabel">MIDI input devices - enable one or more part groups to connect</div>
+                    <button id="btRefreshMidiInputs" class="button hardwareMidiRefresh">Refresh</button>
+                </div>
 				<div id="midiInputList" class="hardwareMidiInputList">
 					<div id="midiInputEmpty" class="hardwareMidiInputEmpty">No MIDI input devices available</div>
 					<div id="midiInputEntry" class="hardwareMidiInput" style="display: none;">

@@ -314,6 +314,14 @@ namespace emu88Player
         if (!holder || !m_settingsRoot)
             return;
         auto& manager = holder->deviceManager;
+
+        // Re-enumerate MIDI endpoints when a device is connected or disconnected while the player is open.
+        if (auto* refreshButton = m_settingsRoot->GetElementById("btRefreshMidiInputs"))
+            juceRmlUi::EventListener::AddClick(refreshButton, [this]
+            {
+                reopenSettings("pageSettingsMidi", "btSettingsMidi");
+            });
+
         const auto combo = [this](const char* _id)
         { return dynamic_cast<juceRmlUi::ElemComboBox*>(m_settingsRoot->GetElementById(_id)); };
         const auto initialiseCombo =
