@@ -142,6 +142,9 @@ namespace emu88Lib
 		uint64_t cycles() const { return m_machine.now(); }
 
 	private:
+		// The regression test drives the gate-array bus through the same read path as SH2 firmware.
+		friend struct Sc8850TestAccess;
+
 		enum class FlashMode : uint8_t
 		{
 			ReadArray,
