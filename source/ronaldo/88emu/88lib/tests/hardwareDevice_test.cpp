@@ -1,5 +1,6 @@
 #include "88lib/hardwareDevice.h"
 #include "88lib/boards/sc88pro.h"
+#include "88lib/boards/sc8850.h"
 #include "88lib/mt32/mt32.h"
 #include "88lib/rom/romloader.h"
 #include "common/test_util.hpp"
@@ -15,6 +16,15 @@
 #include "jucePlayerLib/midiInputRouting.h"
 #include "jucePlayerLib/midiPlayer.h"
 #endif
+
+namespace emu88Lib
+{
+	// Tests consume the same gate-array register path as the SH2 firmware ISR.
+	struct Sc8850TestAccess final
+	{
+		static uint8_t read(Sc8850& _board, const uint8_t _reg) { return _board.gateArrayRead(_reg); }
+	};
+}
 
 int main()
 {
@@ -110,6 +120,30 @@ int main()
 	              firstMidiChannel(DeviceModel::Sc88Pro) == 0);
 	static_assert(toLaModel(DeviceModel::Cm64) == LaModel::Cm32l && toLaModel(DeviceModel::Mt32New) == LaModel::Mt32New);
 	static_assert(hasPanelKnob(DeviceModel::Mt32Old) && !hasPanelKnob(DeviceModel::Cm32l));
+
+	// VALUE PUSH and encoder detents are separate gate-array events. Holding ENCSW while
+	// turning must queue both events in order, just as the firmware's panel ISR consumes them.
+	{
+		Sc8850 board(std::vector<uint8_t>(Sc8850::CpuRomSize),
+		             std::vector<uint8_t>(Sc8850::ProgramRomSize, 0xff),
+		             std::vector<uint8_t>(Sc8850::DataRomSize, 0xff), {}, {}, false);
+		CHECK(board.isValid());
+		board.gateArray().write(0x10, 1); // Enable switch/key IRQ source.
+		board.gateArray().write(0x11, 1); // Enable encoder IRQ source.
+		const auto valuePush = static_cast<uint32_t>(Sc8850Button::ValuePush);
+		board.setButton(valuePush, true);
+		board.turnEncoder(1);
+
+		using GateArray = hwLib::Tc160g22af;
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceKey);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterKeyData), 0x87u); // ENCSW pressed.
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceEncoder);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterEncoderDelta), 1u);
+
+		board.setButton(valuePush, false);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceKey);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterKeyData), 0x07u); // ENCSW released.
+	}
 
 	namespace fs = baseLib::filesystem;
 	const auto folder = fs::getCurrentDirectory() + "88emu-transport-" +
