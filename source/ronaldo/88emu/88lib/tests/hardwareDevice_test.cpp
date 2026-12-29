@@ -674,10 +674,17 @@ int main()
 	// endpoint reaches logical port B; group A remains unaffected by the selector.
 	{
 		using Jack = jucePlayer::MidiInputBJack;
+		// Rear selected: Front-B is blocked, Rear-B and its A traffic remain active.
 		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x03, Jack::Front, Jack::Rear, true), 0x01u);
 		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x03, Jack::Rear, Jack::Rear, true), 0x03u);
 		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x02, Jack::Front, Jack::Rear, true), 0x00u);
 		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x05, Jack::Front, Jack::Rear, true), 0x05u);
+		// Front selected: the gate reverses; this is a real selector change, not an alias.
+		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x03, Jack::Rear, Jack::Front, true), 0x01u);
+		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x03, Jack::Front, Jack::Front, true), 0x03u);
+		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x02, Jack::Rear, Jack::Front, true), 0x00u);
+		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x05, Jack::Rear, Jack::Front, true), 0x05u);
+		// The filter is only active for the SC-88Pro; other models retain their normal routing.
 		CHECK_EQ(jucePlayer::filterSc88ProBJackGroups(0x03, Jack::Front, Jack::Rear, false), 0x03u);
 	}
 
