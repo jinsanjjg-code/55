@@ -24,6 +24,10 @@ namespace emu88Lib
 	struct Sc8850TestAccess final
 	{
 		static uint8_t read(Sc8850& _board, const uint8_t _reg) { return _board.gateArrayRead(_reg); }
+		static void write(Sc8850& _board, const uint8_t _reg, const uint8_t _value)
+		{
+			_board.gateArrayWrite(_reg, _value);
+		}
 		static void setSerialOutput(Sc8850& _board, const size_t _channel, const std::vector<uint8_t>& _bytes)
 		{
 			_board.m_midiOut.at(_channel) = _bytes;
@@ -150,6 +154,59 @@ int main()
 			CHECK_EQ(records[3].channel, 0x22u); CHECK_EQ(records[3].param1, 62u);
 			CHECK_EQ(records[4].channel, 0x11u); CHECK_EQ(records[4].param1, 62u);
 		}
+	}
+
+	// The boot scanner polls 32 gate-array positions. Matrix keys are active-low,
+	// while the direct VOLSW / ENCSW inputs are active-high (codes 0x0f / 0x07).
+	{
+		Sc8850 board(std::vector<uint8_t>(Sc8850::CpuRomSize),
+		             std::vector<uint8_t>(Sc8850::ProgramRomSize, 0xff),
+		             std::vector<uint8_t>(Sc8850::DataRomSize, 0xff), {}, {}, false);
+		CHECK(board.isValid());
+		board.setButton(static_cast<uint32_t>(Sc8850Button::Edit), true);
+		board.setButton(static_cast<uint32_t>(Sc8850Button::Drum), true);
+		board.setButton(static_cast<uint32_t>(Sc8850Button::Variation), true);
+		board.setButton(static_cast<uint32_t>(Sc8850Button::ValuePush), true);
+		board.setButton(static_cast<uint32_t>(Sc8850Button::PreviewPush), true);
+		std::array<uint8_t, 32> scan{};
+		for(auto& packet : scan)
+			packet = Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData);
+		CHECK_EQ(scan[4], 0x84u); // F1 is released: active-low matrix bit.
+		CHECK_EQ(scan[7], 0x87u); // ENCSW pressed: active-high direct input.
+		CHECK_EQ(scan[8], 0x08u); // EDIT pressed at SS=1, PD=0.
+		CHECK_EQ(scan[9], 0x09u); // DRUM pressed at SS=1, PD=1.
+		CHECK_EQ(scan[17], 0x11u); // VARIATION pressed at SS=2, PD=1.
+		CHECK_EQ(scan[15], 0x8fu); // VOLSW / PREVIEW pressed: active-high direct input.
+
+		board.setButton(static_cast<uint32_t>(Sc8850Button::Edit), false);
+		for(unsigned i = 0; i < 8; ++i)
+			(void)Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData);
+		CHECK_EQ(Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData), 0x88u);
+	}
+
+	// The six panel LEDs share the gate array's LCD command/data port and are active-low.
+	{
+		Sc8850 board(std::vector<uint8_t>(Sc8850::CpuRomSize),
+		             std::vector<uint8_t>(Sc8850::ProgramRomSize, 0xff),
+		             std::vector<uint8_t>(Sc8850::DataRomSize, 0xff), {}, {}, false);
+		CHECK(board.isValid());
+		using Led = Sc8850::Led;
+		const auto data = hwLib::Tc160g22af::RegisterLcdData;
+		const auto command = hwLib::Tc160g22af::RegisterLcdCommand;
+		CHECK_EQ(board.leds(), 0u); // Uninitialised port does not flash LEDs.
+		Sc8850TestAccess::write(board, data, 0xff);
+		Sc8850TestAccess::write(board, command, 0xff);
+		CHECK_EQ(board.leds(), 0u);
+		Sc8850TestAccess::write(board, data, 0xf8);
+		CHECK_EQ(board.leds(), 0x07u); // EDIT, DRUM, EFFECTS.
+		Sc8850TestAccess::write(board, command, 0xf8);
+		CHECK_EQ(board.leds(), 0x3fu); // SHIFT, SOLO, MUTE complete all six bits.
+		Sc8850TestAccess::write(board, data, 0xff);
+		CHECK_EQ(board.leds(), 0x38u);
+		Sc8850TestAccess::write(board, command, 0xff);
+		CHECK_EQ(board.leds(), 0u);
+		CHECK_EQ(static_cast<unsigned>(Led::Edit), 0u);
+		CHECK_EQ(static_cast<unsigned>(Led::Mute), 5u);
 	}
 
 	// VALUE PUSH and encoder detents are separate gate-array events. Holding ENCSW while

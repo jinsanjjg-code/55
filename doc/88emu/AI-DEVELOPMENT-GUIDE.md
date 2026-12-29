@@ -228,6 +228,7 @@ The main integration test is:
 Current tests cover several transport/board concerns and the SC-88Pro low-level LED/matrix/display-enable behavior. The tests exercise the SC-8850 VALUE PUSH/encoder gate-array event sequence and the DIN-mode transport selection / independent SCI TX byte queues using synthetic ROM-sized buffers, without redistributing firmware. The 2026-12-29 changes add audio-input regression coverage:
 
 - SC-8850 queues the VALUE PUSH direct-pin event before a simultaneous encoder detent and then queues the release event; this tests the board/firmware bus contract, not the RML pointer gesture itself.
+- SC-8850's 32-position gate-array panel scan returns active-low matrix states and active-high direct VOLSW/ENCSW states, including press and release; all six active-low panel LED bits are checked through the LCD command/data register write path.
 - SC-8850 can be constructed in SCI/DIN mode before its first CPU reset; DIN logical groups A/B enqueue on separate SCI receivers; and the two SCI output byte queues are returned independently without merging or replaying previously read bytes.
 - SC-88Pro advertises exactly two input channels.
 - The pure standalone MIDI input routing filter suppresses a host endpoint assigned to the inactive SC-88Pro B jack, preserves logical group A, and leaves routing unchanged on other models; this locks down the front/rear exclusivity rule without requiring physical MIDI hardware.
@@ -283,7 +284,7 @@ These are known open items, not permission to invent behavior:
 | Item | Current status | Next evidence/action |
 |---|---|---|
 | SC-88Pro stereo host input | Unity dry feed-through implemented and covered by device regression test | Validate JUCE standalone bus enablement, real level/taper, latency, and the physical input signal path. |
-| SC-8850 VALUE push+turn | Pointer gesture now holds ENCSW during rotation | Add a GUI-level event test if the RML test harness supports it; verify coarse edit against service/owner docs and hardware. |
+| SC-8850 VALUE push+turn | Pointer gesture now holds ENCSW during rotation; direct-pin order and scan polarity are covered by no-ROM gate-array tests | Add a GUI-level event test if the RML test harness supports it; verify coarse edit against service/owner docs and hardware. |
 | SC-8850 physical VOLUME pot | Host output gain exists, but it is not the original hardware pot's measured curve | Find schematic/ADC or firmware evidence; compare physical gain at repeatable knob positions. |
 | SC-88Pro input-volume knob | Not modelled as the hardware potentiometer | Measure curve and determine whether it is in analog input gain or another path. |
 | SC-88Pro front/rear MIDI IN B | Standalone input routing now stores each endpoint's physical B jack and gates group-B events against the global Front/Rear selector; group A remains unaffected. The sub-MCU still receives one logical B stream. | Trace firmware-backed IN B Sel. persistence and IC14 select-pin behavior; compare Front/Rear with a physical unit and service Test 4 MIDI checks. |
@@ -299,7 +300,7 @@ Recommended order after this change:
 1. Confirm the Windows x64 gate-array regression passes and verify the SC-8850 VALUE gesture on a Windows runtime.
 2. Validate SC-88Pro host input bus availability in standalone and in a DAW; perform a physical unit comparison.
 3. Validate the standalone SC-88Pro B Front/Rear selector and per-device source assignments against a physical unit; then trace firmware-backed IN B Sel. state and IC14 mux control to remove the current host-config approximation.
-4. Add SC-8850 service Test 3/Test 4 test vectors for matrix, direct switches, LEDs, and encoder.
+4. Extend SC-8850 service Test 3/Test 4 coverage from the current synthetic scan/LED vectors to firmware-driven service-menu reactions; validate the complete switch/LED sequence on hardware.
 5. Measure physical input/volume curves and LCD busy timing before modelling them.
 6. Validate SC-8850 DIN IN 1/2 and the independent standalone MIDI OUT 1/2 endpoints on a two-port Windows MIDI interface; then address sub-MCU HLE. VST3 multi-output routing remains a separate host-format task.
 
