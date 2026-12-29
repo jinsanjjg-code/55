@@ -264,7 +264,7 @@ All active workflows use GitHub-hosted `windows-2022` x64 runners. Their platfor
 - Type: Question, Incident, Problem, Task, Feature Request
 - State: New → In Progress → Review → Solved (also Pending, On hold, Duplicate, No change needed, Rejected)
 - Priority: Urgent, High, Normal, Low
-- Required multi-selects at creation: **Emulator**, **Operating System** (Windows/MacOS/Linux/All), **DAW** (Cubase, Ableton Live, Logic Pro, Bitwig, FL Studio, Reaper, Studio One, Other, All), **Plugin Format** (AU, CLAP, LV2, VST2, VST3, All)
+- Required multi-selects at creation: **Emulator**, **Operating System** (Windows x64 only), **DAW** (Cubase, Ableton Live, Logic Pro, Bitwig, FL Studio, Reaper, Studio One, Other, All), **Plugin Format** (AU, CLAP, LV2, VST2, VST3, All)
 
 **EMU — "TheUsualSuspects"** (internal)
 - Type: Bug, Cosmetics, Exception, Feature, Task, Usability Problem, Performance Problem, Epic

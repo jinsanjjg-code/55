@@ -2,7 +2,9 @@
 
 **88emu** emulates the hardware inside Roland Sound Canvas modules, related PCM sound generators, the MT-32 and CM-32L family of LA synthesizers, and the MV-30 Studio M. It runs the original firmware on emulated CPUs and sound chips, including the firmware's instrument selection, voice allocation, effects, MIDI handling and front-panel behavior. You supply the ROM images; they are not included.
 
-**88emuPlayer** is the standalone application for playing MIDI files and using those devices from a MIDI keyboard, sequencer or game. **88EmuCli** uses the same emulation to render files to WAV offline, as fast as the computer can run it, or to a demo video showing the player's window as it plays.
+**88emuPlayer** is the Windows x64 standalone application for playing MIDI files and using those devices from a MIDI keyboard, sequencer or game. **88EmuCli** is the Windows x64 command-line companion; it uses the same emulation to render files to WAV offline, as fast as the computer can run it, or to a demo video showing the player's window as it plays.
+
+**Supported delivery platform: Windows x64 only.** This working project does not build, package, test, or support macOS, Linux, Windows ARM64, or mobile versions. The Windows x64 standalone and VST3 products are built and packaged separately by GitHub Actions.
 
 ## Getting started and file locations
 
@@ -11,15 +13,7 @@
 3. In **Settings → Audio**, select an output and adjust the buffer size if necessary.
 4. Add a supported song to the playlist, or open **Settings → MIDI** and enable one or more Part Group buttons (A–D) beside a MIDI input to connect and route that device. Clear all of its groups to disconnect it. Use **Refresh** after connecting or disconnecting a MIDI device while the player is running. Let the device finish booting before sending notes; **Fast Boot** can do this before the panel opens.
 
-**macOS may block the first launch.** macOS quarantines programs downloaded from the internet and can refuse to open 88emuPlayer or 88EmuCli the first time, saying it could not verify them. Open **System Settings → Privacy & Security**, scroll down to **Security**, click **Open Anyway** next to the message about the program, and confirm. This is needed once per program; for 88EmuCli, run it once in Terminal first so that the message appears. On macOS 14 and earlier, Control-clicking the app in Finder and choosing **Open** also works.
-
-**macOS may keep the player out of your folders.** Documents, Desktop, Downloads and removable or network volumes need your permission, and the data folder is in Documents. When the player cannot read it, the device selector says the ROM folder is not readable instead of listing missing ROMs, and playlist entries it cannot read are marked. Allow 88emuPlayer in **System Settings → Privacy & Security → Files and Folders**, or add it to **Full Disk Access**, then restart it. Started from a terminal, the player has the terminal's permissions instead of its own.
-
-| OS | Default data folder |
-| --- | --- |
-| Windows | Your Windows Documents folder, then `The Usual Suspects\88emuPlayer` (usually `%USERPROFILE%\Documents\The Usual Suspects\88emuPlayer`) |
-| macOS | `~/Documents/The Usual Suspects/88emuPlayer` |
-| Linux | `$XDG_DATA_HOME/The Usual Suspects/88emuPlayer`, or `~/.local/share/The Usual Suspects/88emuPlayer` when `XDG_DATA_HOME` is unset |
+| Windows x64 | Your Windows Documents folder, then `The Usual Suspects\88emuPlayer` (usually `%USERPROFILE%\Documents\The Usual Suspects\88emuPlayer`) |
 
 Inside that folder:
 
@@ -244,7 +238,7 @@ Open **Settings** from the application's context menu. The panel has six pages.
 | **General — Fast Boot (skip intro)** | Advance the board through its startup screens during loading. Default off. |
 | **General — CM-32P / CM-64 / MV-30 PCM card** | The SN-U110 series card image in the slot of those devices (slot A on the MV-30), or none. Saved; a changed card takes effect at the next device load, which the setting offers. |
 | **Skins** | Activate a skin, export the embedded skin, or open the skins folder. |
-| **Interface — Force software rendering** | Draw the interface on the CPU instead of the graphics card (Metal on macOS, OpenGL on Windows and Linux). Useful for incompatible graphics hardware or drivers; can increase CPU use. This changes graphics rendering, not audio emulation. |
+| **Interface — Force software rendering** | Draw the interface on the CPU instead of the graphics card. Useful for incompatible graphics hardware or drivers; can increase CPU use. This changes graphics rendering, not audio emulation. |
 | **Interface — Window scale** | Scale the interface from 50% to 300%. |
 | **Audio — Driver / Output** | Choose the audio backend and output device. **Use system device** follows the default output on CoreAudio and Windows Audio; selecting a named device fixes the choice. ASIO requires an explicit driver selection. |
 | **Audio — Left / Right output channel** | Route stereo to a chosen pair of hardware outputs. Choosing the other side's channel swaps the pair. Routing is remembered per device; WAV recordings retain logical left/right order. |
@@ -256,7 +250,7 @@ Open **Settings** from the application's context menu. The panel has six pages.
 | **Audio — Analog Output Emulation** | Off, Auto, or a named output circuit; see the analog table. Default Off. |
 | **MIDI — Output** | Destination for MIDI emitted by the emulated device, or none. |
 | **MIDI — MIDI inputs** | Choose the part groups, A–D, that each input plays; an input with none is closed. See **Live MIDI** above. |
-| **MIDI — Enable Virtual Port** | Create the player's A–D MIDI IN/OUT endpoints on macOS and Linux. Windows needs an external loopback MIDI driver instead; give its input a part group here. |
+| **MIDI — Enable Virtual Port** | Windows does not provide these virtual endpoints in this build. Use a Windows MIDI loopback driver to create virtual MIDI devices, then assign the loopback input to a part group here. |
 | **Developer — Reload skin with F5** | Reload the current skin from disk with F5 while editing it. |
 | **Developer — Enable RmlUi debugger** | Inspect UI elements and their styles during skin development. |
 
@@ -417,7 +411,7 @@ Each skin lives directly under `skins/<name>/`, with its root `.rml` document an
 
 Both programs accept `--option value` and `--option=value`. Quote paths and endpoint names containing spaces. Use `--` before an input filename beginning with `-`. Device IDs are listed in the hardware table and by `--list-devices`.
 
-On macOS, run the GUI executable at `88emuPlayer.app/Contents/MacOS/88emuPlayer`; `88EmuCli` is a separate executable supplied with the application. The examples assume the executables are on your shell's path; otherwise use their full paths.
+On Windows, run `88emuPlayer.exe` for the GUI. `88EmuCli.exe` is a separate executable supplied in the standalone package. The examples assume both executables are in the current directory; otherwise use their full paths.
 
 ### Shared options
 
@@ -462,7 +456,7 @@ The standalone player restores its previous playlist when launched without input
 | `--midi-in ID_OR_NAME` | Enable an input for part group A; repeat for several. Replaces saved inputs. Use `none` alone to disable all. |
 | `--midi-in-a` / `--midi-in-b` / `--midi-in-c` / `--midi-in-d` | Enable an input for the named part group; each is repeatable. The same input can be specified for several groups. `--midi-in-a` is equivalent to `--midi-in`. |
 | `--midi-out ID_OR_NAME` | One output endpoint, or `none`. |
-| `--virtual-ports on\|off` | Enable/disable virtual ports. Supported on macOS/Linux, unavailable on Windows. |
+| `--virtual-ports on\|off` | Virtual MIDI endpoints are not provided by this Windows x64 build; omit this option and use a Windows loopback MIDI driver when virtual ports are needed. |
 | `--virtual-port-name PREFIX` | Default `88emu`; produces `PREFIX MIDI IN A` through `D`, and corresponding `MIDI OUT` names. |
 | `--save-settings` | Save launch overrides and subsequent session settings on normal exit. |
 
