@@ -871,7 +871,7 @@ namespace emu88Player
 			}
 
 			auto& packet = m_sc8850DinMidiOutputQueue[read % kSc8850DinMidiOutputQueueCapacity];
-			std::vector<uint8_t> sysex;
+			synthLib::SysexBuffer sysex;
 			sysex.swap(packet.sysex); // The slot is empty before the producer is allowed to reuse it.
 			juce::MidiMessage message;
 			if(!sysex.empty() && sysex.size() >= 2)

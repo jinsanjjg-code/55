@@ -248,8 +248,8 @@ namespace emu88Player
 			uint32_t sampleOffset = 0;
 			double blockStartMilliseconds = 0.0;
 			double sampleRate = 44100.0;
-			// The producer swaps this with SMidiEvent::sysex; the consumer moves it out before releasing the slot.
-			std::vector<uint8_t> sysex;
+			// Match SMidiEvent::sysex so PMR and non-PMR builds can swap without allocation.
+			synthLib::SysexBuffer sysex;
 		};
 		void enqueueSc8850DinMidiOutput(synthLib::SMidiEvent& _event, double _blockStartMilliseconds,
 		                                double _sampleRate, uint32_t _blockSamples);
