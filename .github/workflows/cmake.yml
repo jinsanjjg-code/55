@@ -2,7 +2,7 @@ name: CMake
 
 # Keep the newest Windows x64 validation for each PR/ref; superseded queued builds are cancelled.
 concurrency:
-  group: general-cmake-windows-x64-${{ github.event.pull_request.number || github.ref }}
+  group: general-cmake-windows-x64-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 on:

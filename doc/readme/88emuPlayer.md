@@ -437,7 +437,7 @@ Explicit options override the selected config, followed by built-in defaults.
 
 ```sh
 88emuPlayer --rom-dir "/path/to/roms" --device sc88pro \
-  --reset gs --virtual-ports on --play "first.mid" --playlist "second.g36"
+  --reset gs --play "first.mid" --playlist "second.g36"
 ```
 
 Positional files and repeated `--playlist` arguments are appended in argument order. Without `--play` they are loaded without starting playback. `--play` starts the first entry after a five-second boot wait; use Fast Boot when you need the firmware fully past its intro first.
