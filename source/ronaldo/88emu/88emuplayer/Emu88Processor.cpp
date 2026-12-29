@@ -52,7 +52,9 @@ namespace emu88Player
 	}
 
 	Processor::Processor()
-		: juce::AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+		: juce::AudioProcessor(BusesProperties()
+			.withInput("Audio Input", juce::AudioChannelSet::stereo(), false)
+			.withOutput("Output", juce::AudioChannelSet::stereo(), true)),
 		  m_dataFolder(defaultDataFolder()),
 		  m_romFolder(standaloneLaunch && standaloneLaunch->has("rom-dir")
 			? launchFile(standaloneLaunch->get("rom-dir")).getFullPathName().toStdString()
@@ -607,7 +609,8 @@ namespace emu88Player
 
 	bool Processor::isBusesLayoutSupported(const BusesLayout& _layouts) const
 	{
-		return _layouts.getMainInputChannelSet().isDisabled() &&
+		const auto input = _layouts.getMainInputChannelSet();
+		return (input.isDisabled() || input == juce::AudioChannelSet::stereo()) &&
 		       _layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
 	}
 
@@ -648,7 +651,9 @@ namespace emu88Player
 	void Processor::processBlock(juce::AudioBuffer<float>& _buffer, juce::MidiBuffer& _midi)
 	{
 		juce::ScopedNoDenormals noDenormals;
-		_buffer.clear();
+		auto inputBuffer = getBusBuffer(_buffer, true, 0);
+		auto outputBuffer = getBusBuffer(_buffer, false, 0);
+		outputBuffer.clear();
 		if(!m_engine || !m_device || !m_device->isValid())
 		{
 			_midi.clear();
@@ -657,7 +662,7 @@ namespace emu88Player
 			std::vector<synthLib::SMidiEvent> discarded;
 			m_midiPlayer.processBlock(discarded, static_cast<uint32_t>(_buffer.getNumSamples()), getSampleRate(), false);
 			// Preserve the recording timeline while the board is off or unavailable.
-			recordBlock(_buffer);
+			recordBlock(outputBuffer);
 			return;
 		}
 
@@ -666,7 +671,7 @@ namespace emu88Player
 		{
 			_midi.clear();
 			takeLiveMidi(_buffer.getNumSamples(), false);
-			recordBlock(_buffer);
+			recordBlock(outputBuffer);
 			return;
 		}
 
@@ -682,24 +687,29 @@ namespace emu88Player
 		for(auto& event : playerEvents)
 			deliverMidi(event);
 
-		// This standalone has no audio inputs.
+		// Optional stereo host input: the SC-88Pro uses it for its rear AUDIO INPUT jacks.
+		// A disabled bus stays null; the device advertises input channels only for that model.
 		synthLib::TAudioInputs inputs{};
-		synthLib::TAudioOutputs outputs{_buffer.getWritePointer(0), _buffer.getWritePointer(1)};
-		m_engine->process(inputs, outputs, static_cast<size_t>(_buffer.getNumSamples()),
+		if(inputBuffer.getNumChannels() > 0) inputs[0] = inputBuffer.getReadPointer(0);
+		if(inputBuffer.getNumChannels() > 1) inputs[1] = inputBuffer.getReadPointer(1);
+		synthLib::TAudioOutputs outputs{};
+		outputs[0] = outputBuffer.getWritePointer(0);
+		outputs[1] = outputBuffer.getWritePointer(1);
+		m_engine->process(inputs, outputs, static_cast<size_t>(outputBuffer.getNumSamples()),
 		                  120.0f, 0.0f, false, false);
 
 		// The device can change its clock while playing. Switching the resampler over builds and
 		// prewarms new filters, so Plugin only records the new rate here - apply it off this thread.
 		if(m_engine->hasPendingDeviceSamplerate())
 			triggerAsyncUpdate();
-		_buffer.applyGain(outputGain());
-		m_outputLimiter.process(_buffer.getWritePointer(0), _buffer.getWritePointer(1),
-			static_cast<size_t>(_buffer.getNumSamples()), m_limiterEnabled.load());
-		recordBlock(_buffer);
+		outputBuffer.applyGain(outputGain());
+		m_outputLimiter.process(outputBuffer.getWritePointer(0), outputBuffer.getWritePointer(1),
+			static_cast<size_t>(outputBuffer.getNumSamples()), m_limiterEnabled.load());
+		recordBlock(outputBuffer);
 		// Hardware routing must not reverse the logical stereo recording.
 		if(m_reverseOutputChannels.load())
-			for(int i = 0; i < _buffer.getNumSamples(); ++i)
-				std::swap(_buffer.getWritePointer(0)[i], _buffer.getWritePointer(1)[i]);
+			for(int i = 0; i < outputBuffer.getNumSamples(); ++i)
+				std::swap(outputBuffer.getWritePointer(0)[i], outputBuffer.getWritePointer(1)[i]);
 
 		std::vector<synthLib::SMidiEvent> midiOut;
 		m_engine->getMidiOut(midiOut);
