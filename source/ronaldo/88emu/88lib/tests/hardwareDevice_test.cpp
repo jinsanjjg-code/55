@@ -190,6 +190,57 @@ int main()
 		CHECK_EQ(Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData), 0x0fu); // VOLSW released.
 	}
 
+	// Every switch-board position from the schematic has a stable firmware scan code.
+	// Verify all 19 matrix switches plus the VALUE and PREVIEW direct pins, both edges.
+	{
+		Sc8850 board(std::vector<uint8_t>(Sc8850::CpuRomSize),
+		             std::vector<uint8_t>(Sc8850::ProgramRomSize, 0xff),
+		             std::vector<uint8_t>(Sc8850::DataRomSize, 0xff), {}, {}, false);
+		CHECK(board.isValid());
+		struct ExpectedPanelCode
+		{
+			Sc8850Button button;
+			uint8_t pressed;
+			uint8_t released;
+		};
+		constexpr std::array expected{
+			ExpectedPanelCode{Sc8850Button::Edit, 0x08, 0x88},
+			ExpectedPanelCode{Sc8850Button::PartLeft, 0x10, 0x90},
+			ExpectedPanelCode{Sc8850Button::PartRight, 0x18, 0x98},
+			ExpectedPanelCode{Sc8850Button::Drum, 0x09, 0x89},
+			ExpectedPanelCode{Sc8850Button::Variation, 0x11, 0x91},
+			ExpectedPanelCode{Sc8850Button::Instrument, 0x19, 0x99},
+			ExpectedPanelCode{Sc8850Button::Effects, 0x0a, 0x8a},
+			ExpectedPanelCode{Sc8850Button::Exit, 0x12, 0x92},
+			ExpectedPanelCode{Sc8850Button::Enter, 0x1a, 0x9a},
+			ExpectedPanelCode{Sc8850Button::Shift, 0x0b, 0x8b},
+			ExpectedPanelCode{Sc8850Button::Solo, 0x13, 0x93},
+			ExpectedPanelCode{Sc8850Button::Mute, 0x1b, 0x9b},
+			ExpectedPanelCode{Sc8850Button::Dec, 0x1c, 0x9c},
+			ExpectedPanelCode{Sc8850Button::Inc, 0x1d, 0x9d},
+			ExpectedPanelCode{Sc8850Button::F1, 0x04, 0x84},
+			ExpectedPanelCode{Sc8850Button::F2, 0x03, 0x83},
+			ExpectedPanelCode{Sc8850Button::F3, 0x02, 0x82},
+			ExpectedPanelCode{Sc8850Button::F4, 0x01, 0x81},
+			ExpectedPanelCode{Sc8850Button::InstMap, 0x00, 0x80},
+			ExpectedPanelCode{Sc8850Button::ValuePush, 0x87, 0x07},
+			ExpectedPanelCode{Sc8850Button::PreviewPush, 0x8f, 0x0f}
+		};
+		CHECK_EQ(expected.size(), static_cast<size_t>(Sc8850Button::Count));
+		for(const auto& item : expected)
+		{
+			board.setButton(static_cast<uint32_t>(item.button), true);
+			std::array<uint8_t, 32> scan{};
+			for(auto& packet : scan)
+				packet = Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData);
+			CHECK_EQ(scan[item.pressed & 0x1f], item.pressed);
+			board.setButton(static_cast<uint32_t>(item.button), false);
+			for(auto& packet : scan)
+				packet = Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData);
+			CHECK_EQ(scan[item.released & 0x1f], item.released);
+		}
+	}
+
 	// The six panel LEDs share the gate array's LCD command/data port and are active-low.
 	{
 		Sc8850 board(std::vector<uint8_t>(Sc8850::CpuRomSize),
