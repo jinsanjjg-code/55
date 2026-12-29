@@ -178,16 +178,18 @@ namespace emu88Player
 			if(!value)
 				continue;
 			// Push + turn is the SC-8850 firmware's coarse mode: with ENCSW held every
-			// detent steps the value by ten (four detents moved the instrument
-			// from 001 to 041 on the board). So a drag must turn the encoder
-			// without pushing it. Only a click that did not move pushes, as a
-			// pulse long enough for the panel scan, started after the
-			// document-wide mouseup has released the pointer buttons.
-			juceRmlUi::EventListener::Add(value, Rml::EventId::Mousedown, [this](Rml::Event& _event)
+			// detent steps the value by ten. Keep that switch down while the knob is
+			// dragged so the firmware sees encoder movement and the push contact together.
+			// A click still gets a short post-mouseup pulse, because the document-level
+			// mouseup releases pointer buttons before the firmware's next panel scan.
+			// The SC-880 retains its original click-only push behavior.
+			juceRmlUi::EventListener::Add(value, Rml::EventId::Mousedown, [this, valuePush = push](Rml::Event& _event)
 			{
 				const auto position = juceRmlUi::helper::getMousePos(_event);
 				m_valueKnobDownX = position.x;
 				m_valueKnobDownY = position.y;
+				if(valuePush == static_cast<uint32_t>(emu88Lib::Sc8850Button::ValuePush))
+					setPointerButton(valuePush, true);
 			});
 			juceRmlUi::EventListener::Add(value, Rml::EventId::Mouseup, [this, valuePush = push](Rml::Event& _event)
 			{
