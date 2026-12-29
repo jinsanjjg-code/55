@@ -526,6 +526,9 @@ namespace emu88Player
 	void Processor::prepareToPlay(const double _sampleRate, const int _maximumBlockSize)
 	{
 		m_outputLimiter.prepare(_sampleRate);
+		// A fixed reserve avoids audio-thread allocations and covers unusually large host blocks.
+		constexpr int maxInputScratchSamples = 65536;
+		m_stereoInputScratch.setSize(2, std::max(maxInputScratchSamples, _maximumBlockSize), false, false, true);
 		for(auto& collector : m_liveMidi)
 			collector.reset(_sampleRate);
 		if(!m_engine)
@@ -653,6 +656,20 @@ namespace emu88Player
 		juce::ScopedNoDenormals noDenormals;
 		auto inputBuffer = getBusBuffer(_buffer, true, 0);
 		auto outputBuffer = getBusBuffer(_buffer, false, 0);
+		synthLib::TAudioInputs inputs{};
+		// JUCE may use the same process-block channels for stereo input and output. Copy
+		// input first, otherwise clearing/writing the output would destroy the source signal.
+		// If a host exceeds the preallocated scratch capacity, keep the synth running safely
+		// and omit external input for that oversized block rather than allocating in real time.
+		if(inputBuffer.getNumChannels() >= 2 &&
+		   inputBuffer.getNumSamples() <= m_stereoInputScratch.getNumSamples())
+		{
+			const auto samples = inputBuffer.getNumSamples();
+			m_stereoInputScratch.copyFrom(0, 0, inputBuffer, 0, 0, samples);
+			m_stereoInputScratch.copyFrom(1, 0, inputBuffer, 1, 0, samples);
+			inputs[0] = m_stereoInputScratch.getReadPointer(0);
+			inputs[1] = m_stereoInputScratch.getReadPointer(1);
+		}
 		outputBuffer.clear();
 		if(!m_engine || !m_device || !m_device->isValid())
 		{
@@ -689,9 +706,6 @@ namespace emu88Player
 
 		// Optional stereo host input: the SC-88Pro uses it for its rear AUDIO INPUT jacks.
 		// A disabled bus stays null; the device advertises input channels only for that model.
-		synthLib::TAudioInputs inputs{};
-		if(inputBuffer.getNumChannels() > 0) inputs[0] = inputBuffer.getReadPointer(0);
-		if(inputBuffer.getNumChannels() > 1) inputs[1] = inputBuffer.getReadPointer(1);
 		synthLib::TAudioOutputs outputs{};
 		outputs[0] = outputBuffer.getWritePointer(0);
 		outputs[1] = outputBuffer.getWritePointer(1);
