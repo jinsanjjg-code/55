@@ -32,6 +32,11 @@ on:
       - 'source/cmake/**'
   workflow_dispatch:
 
+# Keep only the latest validation per PR/ref when several small fixes are pushed quickly.
+concurrency:
+  group: 88emu-windows-x64-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
