@@ -44,7 +44,7 @@ namespace emu88Lib
 
 	// Curated presentation order. Enum values remain
 	// stable because they are persisted in plugin settings and project state.
-	inline constexpr std::array<DeviceModel, 29> g_deviceMenuOrder = {
+	inline constexpr std::array<DeviceModel, 26> g_deviceMenuOrder = {
 		DeviceModel::Mt32Old,
 		DeviceModel::Mt32New,
 		DeviceModel::Cm32l,
@@ -71,9 +71,6 @@ namespace emu88Lib
 		DeviceModel::Sc880,
 		DeviceModel::Sc8820,
 		DeviceModel::Sc8850,
-		DeviceModel::Nu10b,
-		DeviceModel::Nu20b,
-		DeviceModel::Miig5,
 	};
 
 	struct DeviceProfile
