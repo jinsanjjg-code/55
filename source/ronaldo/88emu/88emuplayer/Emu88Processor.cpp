@@ -74,7 +74,7 @@ namespace emu88Player
 			static_cast<int>(emu88Lib::DeviceModel::Sc88Pro));
 		if(configuredModel >= 0 && emu88Lib::isDeviceModelValue(static_cast<uint32_t>(configuredModel)))
 			m_deviceModel = static_cast<emu88Lib::DeviceModel>(configuredModel);
-		m_sc8850DinMidi = m_config->getBoolValue(g_sc8850DinMidiKey, false);
+		m_sc8850DinMidi.store(m_config->getBoolValue(g_sc8850DinMidiKey, false), std::memory_order_release);
 
 		// A board is only selectable once every ROM the registry lists for it is
 		// present. If the configured one is not, start on the first that is
@@ -245,7 +245,7 @@ namespace emu88Player
 		emu88Lib::BootOptions boot;
 		boot.factoryReset = m_config->getBoolValue(g_factoryResetOnLoadKey, boot.factoryReset);
 		boot.fastBoot = m_config->getBoolValue(g_fastBootKey, boot.fastBoot);
-		boot.sc8850DinMidi = m_sc8850DinMidi;
+		boot.sc8850DinMidi = m_sc8850DinMidi.load(std::memory_order_acquire);
 		return boot;
 	}
 
@@ -471,11 +471,11 @@ namespace emu88Player
 	{
 		if(m_deviceModel != emu88Lib::DeviceModel::Sc8850)
 			return false;
-		if(m_sc8850DinMidi == _enabled)
+		if(m_sc8850DinMidi.load(std::memory_order_acquire) == _enabled)
 			return true;
 
-		const auto previous = m_sc8850DinMidi;
-		m_sc8850DinMidi = _enabled;
+		const auto previous = m_sc8850DinMidi.load(std::memory_order_acquire);
+		m_sc8850DinMidi.store(_enabled, std::memory_order_release);
 		m_config->setValue(g_sc8850DinMidiKey, _enabled);
 		m_config->saveIfNeeded();
 
@@ -484,7 +484,7 @@ namespace emu88Player
 		// even when the ROM set is unavailable and the board is currently off.
 		if(isPoweredOn() && hasValidRom() && !replaceDevice(m_deviceModel, false, 0, false))
 		{
-			m_sc8850DinMidi = previous;
+			m_sc8850DinMidi.store(previous, std::memory_order_release);
 			m_config->setValue(g_sc8850DinMidiKey, previous);
 			m_config->saveIfNeeded();
 			return false;
@@ -495,7 +495,8 @@ namespace emu88Player
 	uint8_t Processor::midiPortCount() const
 	{
 		// DIN mode exposes only the two physical A/B input groups. USB mode exposes all four.
-		if(m_deviceModel == emu88Lib::DeviceModel::Sc8850 && m_sc8850DinMidi)
+		if(m_deviceModel == emu88Lib::DeviceModel::Sc8850 &&
+		   m_sc8850DinMidi.load(std::memory_order_acquire))
 			return 2;
 		return std::max<uint8_t>(1, emu88Lib::getDeviceProfile(m_deviceModel).groupCount);
 	}
