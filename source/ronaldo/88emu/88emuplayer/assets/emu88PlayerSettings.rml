@@ -104,6 +104,7 @@
 				<div class="hardwareFormGrid">
 					<div class="hardwareField"><label>Driver</label><combo id="audioDeviceType" popup="window"/></div>
 					<div class="hardwareField"><label>Output</label><combo id="audioOutputDevice" popup="window"/></div>
+					<div class="hardwareField"><label>Input (SC-88Pro)</label><combo id="audioInputDevice" popup="window"/></div>
 					<div class="hardwareField"><label>Left output channel</label><combo id="audioLeftChannel" popup="window"/></div>
 					<div class="hardwareField"><label>Right output channel</label><combo id="audioRightChannel" popup="window"/></div>
 					<div class="hardwareField"><label>Sample rate</label><combo id="audioSampleRate" popup="window"/></div>
