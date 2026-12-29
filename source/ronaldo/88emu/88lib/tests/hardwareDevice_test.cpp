@@ -301,8 +301,8 @@ int main()
 		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterKeyData), 0x0fu);
 	}
 
-	// VALUE PUSH and encoder detents are separate gate-array events. Holding ENCSW while
-	// turning must queue both events in order, just as the firmware's panel ISR consumes them.
+	// VALUE PUSH and encoder detents share a gate-array FIFO. Holding ENCSW while
+	// turning and releasing must preserve the exact event order for the firmware's panel ISR.
 	{
 		Sc8850 board(std::vector<uint8_t>(Sc8850::CpuRomSize),
 		             std::vector<uint8_t>(Sc8850::ProgramRomSize, 0xff),
@@ -325,6 +325,7 @@ int main()
 		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterKeyData), 0x07u); // ENCSW released.
 		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceEncoder);
 		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterEncoderDelta), 0xfdu); // -3 in two's complement.
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), 0u); // No event is replayed after the FIFO drains.
 	}
 
 	// DIN mode is selected before the SH-2's first reset so firmware samples the MIDI ADC strap.

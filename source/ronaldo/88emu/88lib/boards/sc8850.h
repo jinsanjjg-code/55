@@ -132,10 +132,10 @@ namespace emu88Lib
 		void setMidiTransport(MidiTransport _transport);
 		MidiTransport midiTransport() const { return m_midiTransport; }
 		void midiIn(const uint8_t _port, const uint8_t _value) { sciMidiIn(_port, _value); }
-		void usbMidiIn(const uint8_t* _data, const size_t _size) { m_usb.midiIn(_data, _size); }
+		void usbMidiIn(const uint8_t* _data, const std::size_t _size) { m_usb.midiIn(_data, _size); }
 		// USB exposes four virtual cables, one per part group A-D.
-		void usbMidiIn(const uint8_t _port, const uint8_t* _data, const size_t _size) { m_usb.midiIn(_port, _data, _size); }
-		size_t midiInBacklog() const { return m_usb.inputBacklog(); }
+		void usbMidiIn(const uint8_t _port, const uint8_t* _data, const std::size_t _size) { m_usb.midiIn(_port, _data, _size); }
+		std::size_t midiInBacklog() const { return m_usb.inputBacklog(); }
 		void sciMidiIn(uint8_t _port, uint8_t _value);
 		void readMidiOut(std::vector<synthLib::SMidiEvent>& _output);
 		void readPhysicalMidiOut(std::array<std::vector<uint8_t>, 2>& _outputs);
