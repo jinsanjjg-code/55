@@ -177,7 +177,7 @@ namespace jucePlayer
             changed();
     }
     juce::String selectAudioDeviceType(juce::AudioDeviceManager& _manager, const juce::String& _type,
-                                       const int _outputChannels)
+                                       const int _outputChannels, const int _inputChannels)
     {
         if (_type == _manager.getCurrentAudioDeviceType())
             return {};
@@ -200,10 +200,9 @@ namespace jucePlayer
              {"audioDeviceName", "audioInputDeviceName", "audioOutputDeviceName", "audioDeviceRate",
               "audioDeviceBufferSize", "audioDeviceInChans", "audioDeviceOutChans"})
             state->removeAttribute(attribute);
-        // 88emuPlayer has a stereo input bus for the SC-88Pro's rear AUDIO INPUT jacks.
-        // Keep two input channels available after backend changes; no input endpoint is
-        // opened until the user selects one in the player's Audio settings.
-        return _manager.initialise(2, _outputChannels, state.get(), false);
+        // Keep the caller's input-channel requirement across backend changes.
+        // Empty endpoint names remain unopened until the user selects a device.
+        return _manager.initialise(_inputChannels, _outputChannels, state.get(), false);
     }
 
     juce::String selectAudioOutputDevice(juce::AudioDeviceManager& _manager, const juce::String& _name)
