@@ -13,46 +13,40 @@ Gearmulator is a low-level IC emulator that recreates classic virtual analog syn
 
 The project emphasises **accuracy of emulation over shortcuts** — the goal is to run original firmware bit-identically to hardware.
 
-## Build Commands
+## Supported Platform and Build Commands
 
-**Current dev setup uses `temp/cmake_vs26` with Visual Studio 2026.**
+**Supported delivery platform: Windows x64 only.** This is the active target for development, CI, testing, packaging, nightly builds, and releases. Use GitHub-hosted `windows-2022` x64 runners for authoritative builds. Do not add or maintain Linux, macOS, Windows ARM64, mobile, or other-OS build jobs, packages, presets, or convenience workflows. Existing cross-platform source branches and old scripts are upstream/legacy compatibility code, not project delivery requirements.
 
-```bash
-# Configure (Windows)
-cmake . -B temp/cmake_vs26 -G "Visual Studio 17 2022"
+The GitHub Actions workflows are the source of truth:
 
-# Windows ARM64. Works on an x64 machine as a cross build: no LV2, no VST3 moduleinfo.json,
-# tests cannot run. Products go to bin/arm64/plugins instead of bin/plugins.
-cmake . -B temp/cmake_vs26_arm64 -G "Visual Studio 18 2026" -A ARM64
+- `.github/workflows/88emu-windows-x64.yml`: focused Windows x64 build of 88emu standalone, CLI, and the `hardwareDevice_test` regression executable; runs the focused CTest and packages the Windows x64 standalone artifact.
+- `.github/workflows/cmake.yml`: general Windows x64 CMake validation with the default and Ninja generators.
+- `.github/workflows/nightly.yml` and `.github/workflows/release.yml`: Windows x64 only.
 
-# Build (use Debug for quick compile checks, Release for full optimization)
-cmake --build temp/cmake_vs26 --config Debug -j 4
-cmake --build temp/cmake_vs26 --config Release -j 4
+The 88emu target is Windows x64 standalone and VST3. Do not treat a build for another operating system or architecture as useful validation for this project. Keep the standalone and VST3 products distinct; a standalone artifact does not prove the VST3 target was packaged.
 
-# Package
-cd temp/cmake_vs26 && cpack -G ZIP        # or -G DEB / -G RPM on Linux
+### Focused 88emu Windows x64 runner commands
 
-# Run tests
-ctest -C Release
+Run these on the GitHub-hosted Windows x64 runner (normally through the dedicated workflow, not on the user's PC):
+
+```powershell
+cmake --preset github-Windows -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build --config Release --target 88emuplayer_Standalone 88EmuCli hardwareDevice_test --parallel 4
+ctest --test-dir build -C Release -R "^hardwareDevice$" --output-on-failure
 ```
 
-macOS uses the Xcode generator: `cmake -G Xcode -S . -B temp/cmake`.
+For a general Windows x64 build, use the existing CMake workflow rather than creating another build path. Keep its default and Ninja generator jobs and their separate Windows x64 caches.
 
-Per-synth CMake flags: `-Dgearmulator_SYNTH_OSIRUS=ON`, `_OSTIRUS`, `_VAVRA`, `_XENIA`, `_NODALRED2X`, `_JE8086`. Plugin format flags: `gearmulator_BUILD_JUCEPLUGIN`, `_VST2`, `_VST3`, `_CLAP`, `_LV2`, `_AU`, `_Standalone`, plus `gearmulator_BUILD_FX_PLUGIN`.
+Per-synth CMake flags remain useful when narrowing the general Gearmulator source tree. For this 88emu task, keep the CI configuration focused on `gearmulator_SYNTH_88EMU=ON` and the required shared dependencies. The 88emu delivery formats are standalone and VST3; do not add AU, Linux LV2, macOS, ARM64, or other-OS packaging to this target.
 
-Convenience scripts: `build_win64.bat`, `build_linux.sh`, `build_mac.sh`.
+The old `build_linux.sh`, `build_mac.sh`, Linux package generators, macOS Xcode builds, and Windows ARM64 examples are intentionally omitted from the supported build instructions. Do not spend implementation or CI time reviving them unless the user explicitly changes the platform requirement.
 
-**Test consoles** — the fastest way to iterate on DSP/device code without building a plugin:
+**Test consoles** — useful for iterating on DSP/device code without building a plugin:
 `virusTestConsole`, `virusIntegrationTest`, `mqTestConsole`, `xtTestConsole`, `n2xTestConsole`, `JE8086TestConsole`.
 
-### Platform-specific build settings
+### Supported toolchain settings
 
-Set in `source/cmake/base.cmake`:
-- **Windows**: MSVC Release uses `/O2 /GS- /fp:fast /Oy /GT /GL /Zi /Oi /Ot`
-- **Linux**: `-Ofast -fno-stack-protector`, LTO enabled (except GCC, due to compiler bugs)
-- **macOS**: universal binaries (x86_64 + arm64), minimum 10.12/10.13, `-Ofast -flto`
-- **ARM**: special handling for ARMv8.1a+ atomics on known boards (rk3588, rock-5b, rpi-2712)
-- C++17 required — the DSP emulator uses extensive compile-time metaprogramming
+The supported CI toolchain is MSVC x64 on the GitHub-hosted `windows-2022` runner. Other compiler/platform branches may remain in shared upstream source, but they are outside this project's supported target and should not be modified or validated as part of normal work.
 
 ## Source Tree Layout
 
@@ -255,14 +249,14 @@ The Microwave II/XT and microQ support voice expansion via extra DSP boards; in 
 
 ## CI/CD
 
-**GitHub Actions** (`.github/workflows/`): `cmake.yml` (Windows 2022 x64, default + Ninja generators), `nightly.yml` (Windows 2022 x64), `release.yml` (Windows 2022 x64). These project workflows intentionally do not run Linux, macOS, or Windows ARM64 jobs.
+**GitHub Actions** (`.github/workflows/`) are the only active CI/CD system for this project:
+- `88emu-windows-x64.yml`: focused Windows x64 88emu build/test/package workflow.
+- `cmake.yml`: general Windows x64 CMake validation (default + Ninja generators).
+- `nightly.yml` and `release.yml`: Windows x64 only.
 
-**Jenkins** (private) — three jobs:
-- **`dsp56300_main`** — single-platform build, inline pipeline (`scripts/Jenkinsfile` is a manually-synced mirror, not loaded from SCM). Stages: Checkout → Compile → Pack → Integration Tests → Deploy → Upload → GitHub. Params: `Branch`, `AgentLabel`, `Synths` (cmake `-D` flag string), `DisplayName`, `FXPlugins`, `Deploy`, `Upload`, `GitHub`, `IntegrationTests`, `UploadFolder`.
-- **`dsp56300_main_multi`** — multi-platform orchestrator, inline pipeline (`scripts/JenkinsfileMulti`). Triggers `dsp56300_main` in parallel per platform; per-synth booleans (`SynthOsirus`, `SynthOsTIrus`, `SynthVavra`, `SynthXenia`, `SynthNodalRed2x`, `SynthJe8086`, `DSPBridge`) are assembled into the `Synths` string. `UploadFolder`: `internal`, `alpha`, `beta`, `donators`. Posts an MQTT notification on completion.
-- **`dsp56300_copy`** — rclone archival of build artifacts.
+All active workflows use GitHub-hosted `windows-2022` x64 runners. Their platform scope is intentional: do not add Linux, macOS, Windows ARM64, or other-OS matrices, jobs, artifacts, installers, or packages.
 
-Agent labels: `win`, `mac`, `linux && arm`, `linux && x86`.
+**Jenkins** (private) is legacy infrastructure retained for historical reference. Its older single-platform and multi-platform jobs and agent labels (including `mac`, `linux && arm`, and `linux && x86`) are not part of the supported development/delivery path. Do not dispatch or repair non-Windows Jenkins jobs for this project. Use the GitHub Actions workflows above.
 
 ## YouTrack Issue Tracker
 
