@@ -101,7 +101,8 @@ namespace emu88Lib
 		bool isValid() const override;
 		bool getState(std::vector<uint8_t>&, synthLib::StateType) override { return false; }
 		bool setState(const std::vector<uint8_t>&, synthLib::StateType) override { return false; }
-		uint32_t getChannelCountIn() override { return 0; }
+		// The SC-88Pro has stereo rear-panel AUDIO INPUT jacks; other 88emu models do not expose host audio input.
+		uint32_t getChannelCountIn() override { return m_model == DeviceModel::Sc88Pro ? 2 : 0; }
 		uint32_t getChannelCountOut() override { return 2; }
 		uint64_t getDspClockHz() const override;
 		DeviceModel model() const { return m_model; }
