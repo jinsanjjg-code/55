@@ -224,6 +224,32 @@ int main()
 		CHECK_EQ(static_cast<unsigned>(Led::Mute), 5u);
 	}
 
+	// The switch IRQ mailbox preserves packet order for matrix and direct inputs,
+	// including their opposite bit-7 polarity when a second event arrives while busy.
+	{
+		Sc8850 board(std::vector<uint8_t>(Sc8850::CpuRomSize),
+		             std::vector<uint8_t>(Sc8850::ProgramRomSize, 0xff),
+		             std::vector<uint8_t>(Sc8850::DataRomSize, 0xff), {}, {}, false);
+		CHECK(board.isValid());
+		using GateArray = hwLib::Tc160g22af;
+		board.gateArray().write(0x10, 1); // Enable source-0 key packets.
+		const auto f1 = static_cast<uint32_t>(Sc8850Button::F1);
+		board.setButton(f1, true);
+		board.setButton(f1, false); // Queued behind the in-flight press packet.
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceKey);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterKeyData), 0x04u);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceKey);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterKeyData), 0x84u);
+
+		const auto preview = static_cast<uint32_t>(Sc8850Button::PreviewPush);
+		board.setButton(preview, true);
+		board.setButton(preview, false);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceKey);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterKeyData), 0x8fu);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceKey);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterKeyData), 0x0fu);
+	}
+
 	// VALUE PUSH and encoder detents are separate gate-array events. Holding ENCSW while
 	// turning must queue both events in order, just as the firmware's panel ISR consumes them.
 	{
