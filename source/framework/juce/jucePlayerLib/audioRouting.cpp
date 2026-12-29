@@ -177,21 +177,25 @@ namespace jucePlayer
             changed();
     }
     juce::String selectAudioDeviceType(juce::AudioDeviceManager& _manager, const juce::String& _type,
-                                       const int _outputChannels, const int _inputChannels)
+                                       const int _outputChannels, const int _inputChannels,
+                                       const bool _leaveInputUnselected)
     {
         if (_type == _manager.getCurrentAudioDeviceType())
             return {};
-        if (_type != "ASIO")
+        if (_type != "ASIO" && !_leaveInputUnselected)
         {
             _manager.setCurrentAudioDeviceType(_type, true);
             return {};
         }
 
-        // setCurrentAudioDeviceType opens a default driver (preferentially ASIO4ALL)
-        // before the user can choose one. Loading an unavailable/broken driver can
-        // crash inside its DLL. Restore an explicitly empty audio setup instead;
-        // JUCE scans driver names but creates no device until the user selects it.
-        // Keep the MIDI state, including remembered disconnected inputs.
+        // setCurrentAudioDeviceType() inserts default endpoint names for every
+        // requested direction. 88emu has an input bus but must not silently open
+        // the computer's default microphone/line input: the user chooses that
+        // endpoint explicitly from the Audio settings page.
+        //
+        // ASIO is also handled with an explicit empty setup because opening a
+        // default ASIO driver before the user selects it can crash inside a broken
+        // vendor DLL. Preserve remembered MIDI endpoints from the previous state.
         auto state = _manager.createStateXml();
         if (!state)
             state = std::make_unique<juce::XmlElement>("DEVICESETUP");
@@ -200,8 +204,26 @@ namespace jucePlayer
              {"audioDeviceName", "audioInputDeviceName", "audioOutputDeviceName", "audioDeviceRate",
               "audioDeviceBufferSize", "audioDeviceInChans", "audioDeviceOutChans"})
             state->removeAttribute(attribute);
-        // Keep the caller's input-channel requirement across backend changes.
-        // Empty endpoint names remain unopened until the user selects a device.
+
+        if (_type != "ASIO" && _leaveInputUnselected)
+        {
+            // Select only the new backend's default OUTPUT. Leave the input name
+            // and channel mask empty until the user explicitly chooses an input.
+            for (auto* candidate : _manager.getAvailableDeviceTypes())
+            {
+                if (candidate->getTypeName() != _type)
+                    continue;
+                candidate->scanForDevices();
+                const auto names = candidate->getDeviceNames(false);
+                const auto index = candidate->getDefaultDeviceIndex(false);
+                if (index >= 0 && index < names.size())
+                    state->setAttribute("audioOutputDeviceName", names[index]);
+                break;
+            }
+        }
+
+        // Retain the requested bus capacity while keeping the endpoint unselected.
+        // No fallback: selecting a default input here would violate the explicit opt-in.
         return _manager.initialise(_inputChannels, _outputChannels, state.get(), false);
     }
 
