@@ -229,6 +229,7 @@ Current tests cover several transport/board concerns and the SC-88Pro low-level 
 - SC-8850 queues the VALUE PUSH direct-pin event before a simultaneous encoder detent and then queues the release event; this tests the board/firmware bus contract, not the RML pointer gesture itself.
 - SC-8850 can be constructed in SCI/DIN mode before its first CPU reset; DIN logical groups A/B enqueue on separate SCI receivers; and the two SCI output byte queues are returned independently without merging or replaying previously read bytes.
 - SC-88Pro advertises exactly two input channels.
+- The pure standalone MIDI input routing filter suppresses a host endpoint assigned to the inactive SC-88Pro B jack, preserves logical group A, and leaves routing unchanged on other models; this locks down the front/rear exclusivity rule without requiring physical MIDI hardware.
 - A stereo input buffer is mixed into the left/right output at unity when the board is selected.
 - SC-8850 advertises zero input channels and does not leak a supplied host buffer into its output.
 - These tests use no copyrighted Sound Canvas ROM data; constructor validity is not required for testing the device's input-channel contract.
