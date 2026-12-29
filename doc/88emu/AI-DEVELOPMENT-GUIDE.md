@@ -128,6 +128,8 @@ Confirmed panel and connector behavior:
 - The lower paired buttons are mode-dependent: USER INST / SELECT selects the user-instrument context; the lower buttons then control vibrato or effect/parameter values according to the selected mode.
 - MIDI IN B has front and rear connectors, but only one is selected at a time by IN B Select. Do not accept both as independent active MIDI inputs unless the hardware selector is explicitly set to a merge/routing mode supported by evidence.
 - Documented MIDI routing modes include Standard A→Group A / B→Group B, X-connect, Merge→A, Merge→B, and A only. Preserve port/group identity when routing.
+- The SC-88Pro adapter sends logical input ports 0/1 into the sub-MCU as IN A/IN B. `Sc88SubMcu::voiceMessage()` stores the source ID in bits 4-5 of the mailbox `channel` field; each source also has independent running-status and SysEx parser state. The original H8 firmware receives that source tag, so do not add a second host-side swap/merge transform before the firmware. A regression test locks down the source bits and parser isolation.
+- IN B Front/Rear is a physical mux: the owner manual says only one of the front or rear B connectors can be active at a time. Both feed the same logical IN B source; they are not two simultaneous firmware source IDs. The current host routing UI exposes a single logical B source, not two separate virtual jack sources. Do not add a UI-only Front/Rear toggle that changes no input path. A faithful host-side model would need explicit Front-B and Rear-B source assignments and a selector that admits only the chosen connector into logical source B; this remains a gap until that input mapping is designed and tested.
 - The rear panel has stereo AUDIO INPUT (L/R) jacks and an input-volume knob, in addition to OUTPUT 1 and OUTPUT 2. The unit's advertised specification lists four output jacks.
 
 Software-specific notes:
@@ -281,8 +283,8 @@ These are known open items, not permission to invent behavior:
 | SC-8850 VALUE push+turn | Pointer gesture now holds ENCSW during rotation | Add a GUI-level event test if the RML test harness supports it; verify coarse edit against service/owner docs and hardware. |
 | SC-8850 physical VOLUME pot | Host output gain exists, but it is not the original hardware pot's measured curve | Find schematic/ADC or firmware evidence; compare physical gain at repeatable knob positions. |
 | SC-88Pro input-volume knob | Not modelled as the hardware potentiometer | Measure curve and determine whether it is in analog input gain or another path. |
-| SC-88Pro front/rear MIDI IN B | Manual documents mutually exclusive selection; complete host UI/physical route fidelity remains unverified | Trace sub-MCU and firmware selection; test both connector cases and state persistence. |
-| SC-88Pro MIDI A/B routing modes | Manual documents modes; ensure end-to-end implementation matches each mode | Trace firmware settings, two UARTs, ports, and each routing mode with test vectors. |
+| SC-88Pro front/rear MIDI IN B | Owner manual and service block diagram confirm two physical B jacks feeding one selected logical IN B source; current host routing has only one logical B source | Add explicit host mappings for front-B and rear-B and a selector that gates the unselected source; test exclusivity and persistence without changing the firmware source ID. |
+| SC-88Pro MIDI A/B routing modes | The host adapter preserves IN A/IN B identity through sub-MCU mailbox source bits; original H8 firmware owns Standard/X-connect/Merge/A-only routing | Validate each firmware routing mode with source-tagged MIDI vectors and a physical SC-88Pro; avoid duplicate host-side transforms. |
 | SC-8850 USB/DIN MIDI transport | USB four-group and SCI two-group modes feed the firmware separately. Windows x64 standalone now has separate DIN OUT 1/OUT 2 endpoint selectors and worker-thread routing; VST3 still exports one merged host MIDI stream. | Validate DIN input/output on a two-port Windows MIDI interface; compare connector mapping, byte timing, and SysEx behavior with hardware; later investigate VST3 multi-output buses. |
 | SC-8850 LCD contrast | Service Test 4 adjusts contrast with VALUE encoder; UI does not model analog contrast | Determine whether there is a firmware-visible value or physical-only voltage control. |
 | SC-88Pro LCD busy timing | Current delay is a documented heuristic, not measured timing | Capture busy/read traces or derive exact timing from controller/firmware tests. |
@@ -293,7 +295,7 @@ Recommended order after this change:
 
 1. Confirm the Windows x64 gate-array regression passes and verify the SC-8850 VALUE gesture on a Windows runtime.
 2. Validate SC-88Pro host input bus availability in standalone and in a DAW; perform a physical unit comparison.
-3. Build end-to-end SC-88Pro connector/routing tests (A/B routing modes and B Front/Rear selection).
+3. Add SC-88Pro host source mapping for the mutually exclusive B Front/Rear connectors, then validate A/B input modes against the original firmware and a physical unit.
 4. Add SC-8850 service Test 3/Test 4 test vectors for matrix, direct switches, LEDs, and encoder.
 5. Measure physical input/volume curves and LCD busy timing before modelling them.
 6. Validate SC-8850 DIN IN 1/2 and the independent standalone MIDI OUT 1/2 endpoints on a two-port Windows MIDI interface; then address sub-MCU HLE. VST3 multi-output routing remains a separate host-format task.

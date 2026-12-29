@@ -1,6 +1,7 @@
 #include "88lib/hardwareDevice.h"
 #include "88lib/boards/sc88pro.h"
 #include "88lib/boards/sc8850.h"
+#include "88lib/mcu/sc88_submcu.h"
 #include "88lib/mt32/mt32.h"
 #include "88lib/rom/romloader.h"
 #include "common/test_util.hpp"
@@ -128,6 +129,28 @@ int main()
 	              firstMidiChannel(DeviceModel::Sc88Pro) == 0);
 	static_assert(toLaModel(DeviceModel::Cm64) == LaModel::Cm32l && toLaModel(DeviceModel::Mt32New) == LaModel::Mt32New);
 	static_assert(hasPanelKnob(DeviceModel::Mt32Old) && !hasPanelKnob(DeviceModel::Cm32l));
+
+	// The SC-88Pro sub-MCU keeps independent parser/running-status state for IN A, IN B and COMPUTER.
+	// Its mailbox channel field carries the original source in bits 4-5 for H8 firmware routing.
+	{
+		std::vector<Sc88SubMcu::Record> records;
+		Sc88SubMcu subMcu([&](Sc88SubMcu::Record&& record) { records.emplace_back(std::move(record)); }, 0, 0);
+		subMcu.midiIn(0, 0x90); subMcu.midiIn(0, 60); subMcu.midiIn(0, 100);
+		subMcu.midiIn(1, 0x91); subMcu.midiIn(1, 61); subMcu.midiIn(1, 101);
+		subMcu.midiIn(0, 62); subMcu.midiIn(0, 102); // IN A's running status survives IN B traffic.
+		subMcu.midiIn(2, 0x92); subMcu.midiIn(2, 62); subMcu.midiIn(2, 103);
+		subMcu.midiIn(1, 62); subMcu.midiIn(1, 104); // IN B's running status is independent too.
+		CHECK_EQ(records.size(), 5u);
+		if(records.size() == 5)
+		{
+			CHECK_EQ(records[0].channel, 0x00u); CHECK_EQ(records[0].param1, 60u);
+			CHECK_EQ(records[1].channel, 0x11u); CHECK_EQ(records[1].param1, 61u);
+			CHECK_EQ(records[2].channel, 0x00u); CHECK_EQ(records[2].param1, 62u);
+			CHECK_EQ(records[2].wireBytes, 2u);
+			CHECK_EQ(records[3].channel, 0x22u); CHECK_EQ(records[3].param1, 62u);
+			CHECK_EQ(records[4].channel, 0x11u); CHECK_EQ(records[4].param1, 62u);
+		}
+	}
 
 	// VALUE PUSH and encoder detents are separate gate-array events. Holding ENCSW while
 	// turning must queue both events in order, just as the firmware's panel ISR consumes them.
