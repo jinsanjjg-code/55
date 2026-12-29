@@ -170,7 +170,8 @@ namespace emu88Lib
 			auto waves = RomLoader::findSc8850WaveRomSet();
 			if(!roms.isValid() || !waves.isValid()) break;
 			m_sc8850 = std::make_unique<Sc8850>(std::move(roms.cpu), std::move(roms.program),
-				std::move(roms.data), waves.romA, waves.romB, factoryReset);
+				std::move(roms.data), waves.romA, waves.romB, factoryReset,
+				_boot.sc8850DinMidi ? Sc8850::MidiTransport::Sci : Sc8850::MidiTransport::Usb);
 			break;
 		}
 		case DeviceModel::Sc88:
@@ -425,13 +426,28 @@ namespace emu88Lib
 			m_sc88Pro->addMidiEvent(_event, _event.port);
 		else if(m_sc8850)
 		{
-			if(!_event.sysex.empty())
-				m_sc8850->usbMidiIn(_event.port, _event.sysex.data(), _event.sysex.size());
-			else
+			if(m_sc8850->midiTransport() == Sc8850::MidiTransport::Usb)
 			{
-				const uint8_t bytes[3] = {_event.a, _event.b, _event.c};
-				m_sc8850->usbMidiIn(_event.port, bytes,
-					static_cast<size_t>(synthLib::MidiBufferParser::lengthFromStatusByte(_event.a)));
+				if(!_event.sysex.empty())
+					m_sc8850->usbMidiIn(_event.port, _event.sysex.data(), _event.sysex.size());
+				else
+				{
+					const uint8_t bytes[3] = {_event.a, _event.b, _event.c};
+					const auto length = synthLib::MidiBufferParser::lengthFromStatusByte(_event.a);
+					m_sc8850->usbMidiIn(_event.port, bytes, std::min<size_t>(length, 3));
+				}
+			}
+			else if(_event.port < 2)
+			{
+				// In DIN mode the host's A/B port identity is the two SCI receive channels.
+				if(!_event.sysex.empty())
+					for(const auto byte : _event.sysex) m_sc8850->sciMidiIn(_event.port, byte);
+				else
+				{
+					const uint8_t bytes[3] = {_event.a, _event.b, _event.c};
+					const auto length = std::min<size_t>(synthLib::MidiBufferParser::lengthFromStatusByte(_event.a), 3);
+					for(size_t i = 0; i < length; ++i) m_sc8850->sciMidiIn(_event.port, bytes[i]);
+				}
 			}
 		}
 		else if(m_sc8820)
@@ -500,7 +516,29 @@ namespace emu88Lib
 			}
 		}
 		else if(m_sc8850)
-			m_sc8850->readMidiOut(_midiOut);
+		{
+			if(m_sc8850->midiTransport() == Sc8850::MidiTransport::Usb)
+				m_sc8850->readMidiOut(_midiOut);
+			else
+			{
+				m_sc8850->readPhysicalMidiOut(m_sc8850MidiOutBytes);
+				for(size_t channel = 0; channel < m_sc8850MidiOut.size(); ++channel)
+				{
+					auto& bytes = m_sc8850MidiOutBytes[channel];
+					for(const auto byte : bytes) m_sc8850MidiOut[channel].write(byte);
+					bytes.clear();
+					auto& events = m_sc8850MidiOutEvents[channel];
+					events.clear();
+					m_sc8850MidiOut[channel].getEvents(events);
+					for(auto& event : events)
+					{
+						// SCI0 drives MIDI OUT 2; SCI1 drives MIDI OUT 1.
+						event.port = static_cast<uint8_t>(1 - channel);
+						_midiOut.emplace_back(std::move(event));
+					}
+				}
+			}
+		}
 		else if(m_sc8820)
 			m_sc8820->readMidiOut(_midiOut);
 		else if(m_cm32p)
