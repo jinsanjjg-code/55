@@ -230,6 +230,7 @@ Current tests cover several transport/board concerns and the SC-88Pro low-level 
 
 - SC-8850 stores key and encoder events in one fixed 64-slot FIFO (up to 32 key and 32 encoder events) so a VALUE PUSH press, one or more detents in either direction, and release retain their exact arrival order even when the firmware has not serviced the first IRQ. This tests the board/firmware bus contract, not the RML pointer gesture itself.
 - SC-8850's 32-position gate-array panel scan returns active-low matrix states and active-high direct VOLSW/ENCSW states, including press and release; the firmware-facing key IRQ path queues matrix and direct-input press/release packets in order; each of the six active-low LED output pins is independently mapped to its public LED bit and the combined output is also checked through the LCD command/data register write path.
+- SC-8850 DIN mode's two physical transmit byte vectors are checked independently for both short MIDI messages and two distinct SysEx messages; a later read must not replay bytes from either output.
 - All 21 SC-8850 panel controls (SW1-SW19, VALUE PUSH/ENCSW, PREVIEW PUSH/VOLSW) have explicit expected scan-code tests for both press and release, including the inverted bit-7 polarity of the two direct inputs.
 - SC-8850 can be constructed in SCI/DIN mode before its first CPU reset; DIN logical groups A/B enqueue on separate SCI receivers; and the two SCI output byte queues are returned independently without merging or replaying previously read bytes.
 - SC-88Pro advertises exactly two input channels.

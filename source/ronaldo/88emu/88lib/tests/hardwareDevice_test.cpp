@@ -354,6 +354,17 @@ int main()
 		CHECK_EQ(outputs[1][0], 0x91u);
 		CHECK_EQ(outputs[1][1], 61u);
 
+		// Distinct SysEx streams must also stay on their physical DIN outputs.
+		const std::vector<uint8_t> out1SysEx{0xf0, 0x7e, 0x7f, 0x09, 0x01, 0xf7};
+		const std::vector<uint8_t> out2SysEx{0xf0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7f, 0x00, 0x41, 0xf7};
+		Sc8850TestAccess::setSerialOutput(board, 0, out1SysEx);
+		Sc8850TestAccess::setSerialOutput(board, 1, out2SysEx);
+		board.readPhysicalMidiOut(outputs);
+		CHECK_EQ(outputs[0].size(), out1SysEx.size());
+		CHECK_EQ(outputs[1].size(), out2SysEx.size());
+		for(size_t i = 0; i < out1SysEx.size(); ++i) CHECK_EQ(outputs[0][i], out1SysEx[i]);
+		for(size_t i = 0; i < out2SysEx.size(); ++i) CHECK_EQ(outputs[1][i], out2SysEx[i]);
+
 		// A later read contains only bytes newly emitted on that output.
 		Sc8850TestAccess::setSerialOutput(board, 1, {0x81, 61, 0});
 		board.readPhysicalMidiOut(outputs);
