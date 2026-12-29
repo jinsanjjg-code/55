@@ -179,9 +179,15 @@ int main()
 		CHECK_EQ(scan[15], 0x8fu); // VOLSW / PREVIEW pressed: active-high direct input.
 
 		board.setButton(static_cast<uint32_t>(Sc8850Button::Edit), false);
-		for(unsigned i = 0; i < 8; ++i)
+		board.setButton(static_cast<uint32_t>(Sc8850Button::ValuePush), false);
+		board.setButton(static_cast<uint32_t>(Sc8850Button::PreviewPush), false);
+		for(unsigned i = 0; i < 7; ++i)
 			(void)Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData);
-		CHECK_EQ(Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData), 0x88u);
+		CHECK_EQ(Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData), 0x07u); // ENCSW released.
+		CHECK_EQ(Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData), 0x88u); // EDIT released.
+		for(unsigned i = 9; i < 15; ++i)
+			(void)Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData);
+		CHECK_EQ(Sc8850TestAccess::read(board, hwLib::Tc160g22af::RegisterKeyData), 0x0fu); // VOLSW released.
 	}
 
 	// The six panel LEDs share the gate array's LCD command/data port and are active-low.
@@ -197,10 +203,19 @@ int main()
 		Sc8850TestAccess::write(board, data, 0xff);
 		Sc8850TestAccess::write(board, command, 0xff);
 		CHECK_EQ(board.leds(), 0u);
+		const std::array<uint8_t, 6> ledRegisters{data, data, data, command, command, command};
+		const std::array<uint8_t, 6> ledPortBits{0, 1, 2, 2, 0, 1};
+		for(size_t led = 0; led < ledRegisters.size(); ++led)
+		{
+			Sc8850TestAccess::write(board, data, 0xff);
+			Sc8850TestAccess::write(board, command, 0xff);
+			Sc8850TestAccess::write(board, ledRegisters[led],
+				static_cast<uint8_t>(0xffu & ~(1u << ledPortBits[led])));
+			CHECK_EQ(board.leds(), 1u << led); // Each physical output bit maps to one public LED bit.
+		}
 		Sc8850TestAccess::write(board, data, 0xf8);
-		CHECK_EQ(board.leds(), 0x07u); // EDIT, DRUM, EFFECTS.
 		Sc8850TestAccess::write(board, command, 0xf8);
-		CHECK_EQ(board.leds(), 0x3fu); // SHIFT, SOLO, MUTE complete all six bits.
+		CHECK_EQ(board.leds(), 0x3fu); // All six outputs active together.
 		Sc8850TestAccess::write(board, data, 0xff);
 		CHECK_EQ(board.leds(), 0x38u);
 		Sc8850TestAccess::write(board, command, 0xff);
