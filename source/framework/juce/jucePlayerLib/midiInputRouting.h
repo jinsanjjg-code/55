@@ -15,8 +15,9 @@ namespace jucePlayer
 {
     enum class MidiInputBJack : uint8_t { Rear = 0, Front = 1 };
 
-    // The two physical SC-88Pro B jacks feed one logical B input. The inactive jack's
-    // events are suppressed before they reach the emulator's single B source.
+    // Host-side approximation of the SC-88Pro's physical IN B mux. Service notes place
+    // the mutually exclusive Front/Rear paths before the sub-CPU MIDI receiver; suppress
+    // the inactive host input before delivering the emulator's single logical B source.
     constexpr uint8_t filterSc88ProBJackGroups(const uint8_t _groups,
                                                const MidiInputBJack _deviceJack,
                                                const MidiInputBJack _selectedJack,

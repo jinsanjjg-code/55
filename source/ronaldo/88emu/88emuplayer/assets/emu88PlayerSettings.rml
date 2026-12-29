@@ -135,7 +135,7 @@
 					<div class="hardwareField"><label>SC-8850 COMPUTER switch</label><combo id="sc8850MidiTransport" popup="window"/></div>
 				</div>
 				<div id="sc88ProMidiInBSelectRow" class="hardwareMidiRow" style="display: none;">
-					<div class="hardwareField"><label>SC-88Pro IN B Sel. (automatic restart)</label><combo id="sc88ProMidiInBSelect" popup="window"/></div>
+					<div class="hardwareField"><label>SC-88Pro IN B (host-side model; automatic restart)</label><combo id="sc88ProMidiInBSelect" popup="window"/></div>
 				</div>
 				<div class="hardwareMidiRow">
 					<div id="midiOutputField" class="hardwareField hardwareMidiOutput"><label>Output</label><combo id="midiOutputDevice" popup="window"/></div>
@@ -165,7 +165,7 @@
 						</div>
 						<div id="bJackRow" class="hardwareMidiGroups" style="display: none;">
 							<label class="hardwareMidiInputName">IN B jack</label>
-							<button id="bJackSelect" class="hardwareMidiGroup" title="Physical B connector for this input">Rear</button>
+							<button id="bJackSelect" class="hardwareMidiGroup" title="Assign this host MIDI input to the simulated Front or Rear IN B jack">Rear</button>
 						</div>
 					</div>
 				</div>
