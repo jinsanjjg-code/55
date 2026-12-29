@@ -95,7 +95,7 @@ Current software notes:
 - `Sc8850Button` is the canonical bitmap enum; preserve its ordering because callers use bit positions.
 - `Sc8850::setButtons()` feeds matrix state. `Sc8850::turnEncoder()` feeds encoder motion. `Sc8850::ValuePush` represents the direct encoder switch.
 - `HardwareDevice::setPanelButtons()` and `turnPanelEncoder()` queue panel changes for the audio thread; do not call board CPU/matrix methods directly from the UI thread.
-- `Sc8850::setMidiTransport(Usb/Sci)` exists at board level. Verify the firmware boot selector, physical connector behavior, and host-side routing before claiming the selector is fully exposed.
+- The Windows x64 standalone exposes the SC-8850 USB / DIN MIDI choice. `BootOptions::sc8850DinMidi` is sampled by the board constructor before the first SH-2 reset; changing modes rebuilds the board without factory initialization. The PC/Mac SERIAL mode is not implemented, and physical DIN connector behavior still needs unit validation.
 
 Service-mode verification priority:
 
@@ -127,10 +127,10 @@ Confirmed panel and connector behavior:
 - Part, instrument, level, pan, reverb, chorus, key shift, and MIDI channel controls are represented by paired panel keys.
 - The two printed DELAY positions are dummy matrix positions. DELAY is selected with the documented SC-88 MAP + KEY SHIFT chord. Do not implement those dummy positions as independent working switches.
 - The lower paired buttons are mode-dependent: USER INST / SELECT selects the user-instrument context; the lower buttons then control vibrato or effect/parameter values according to the selected mode.
-- MIDI IN B has front and rear connectors, but only one is selected at a time by IN B Select. Do not accept both as independent active MIDI inputs unless the hardware selector is explicitly set to a merge/routing mode supported by evidence.
+- The owner manual documents front and rear MIDI IN B jacks with a selector that makes only one jack active at a time. Both jacks feed the same logical IN B source; do not model them as two simultaneous firmware source identities.
 - Documented MIDI routing modes include Standard A→Group A / B→Group B, X-connect, Merge→A, Merge→B, and A only. Preserve port/group identity when routing.
 - The SC-88Pro adapter sends logical input ports 0/1 into the sub-MCU as IN A/IN B. `Sc88SubMcu::voiceMessage()` stores the source ID in bits 4-5 of the mailbox `channel` field; each source also has independent running-status and SysEx parser state. The original H8 firmware receives that source tag, so do not add a second host-side swap/merge transform before the firmware. A regression test locks down the source bits and parser isolation.
-- IN B Front/Rear is a physical mux: the owner manual says only one of the front or rear B connectors can be active at a time. Both feed the same logical IN B source; they are not two simultaneous firmware source IDs. The current host routing UI exposes a single logical B source, not two separate virtual jack sources. Do not add a UI-only Front/Rear toggle that changes no input path. A faithful host-side model would need explicit Front-B and Rear-B source assignments and a selector that admits only the chosen connector into logical source B; this remains a gap until that input mapping is designed and tested.
+- IN B Front/Rear is a physical mux: only the selected jack is active, and both connectors feed the same logical IN B source. Windows x64 standalone currently implements an explicit host-side approximation: each host MIDI endpoint assigned to group B can be tagged Front or Rear, and the global emulator selection admits only endpoints matching the selected jack. Group-A events from the same endpoint remain unaffected. This routing filter is applied before events reach the logical IN B source, but it is not yet the native IC14 select-pin path or the firmware-backed menu/SRAM setting; the player-config selector must remain labelled as an approximation until those paths are traced and tested.
 - The rear panel has stereo AUDIO INPUT (L/R) jacks and an input-volume knob, in addition to OUTPUT 1 and OUTPUT 2. The unit's advertised specification lists four output jacks.
 
 Software-specific notes:

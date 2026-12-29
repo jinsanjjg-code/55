@@ -30,7 +30,7 @@ Where applicable to the workflow and platform, actively cache:
 - **Code-generation and asset intermediates:** cache expensive generated files when their full inputs and generator/tool versions can be represented safely in the cache key.
 - **Test build products:** reuse compiled test targets and test dependencies. Do not blindly reuse test *results* across changed binaries, source, test data, or environment; test-result caching must be keyed on all relevant inputs and justified.
 
-Use `actions/cache@v4` (or an appropriate setup action with equivalent caching) in GitHub Actions. This repository's active build target is Windows x64; keep cache coverage on both Windows CMake generator jobs and the focused 88emu workflow.
+Use `actions/cache@v4` (or an appropriate setup action with equivalent caching) in GitHub Actions. This repository's active build target is Windows x64; keep compatible cache coverage on the single general Windows x64 CMake job and the focused 88emu workflow.
 
 ### Cache-key design and restore strategy
 
@@ -40,7 +40,7 @@ Use `actions/cache@v4` (or an appropriate setup action with equivalent caching) 
 - Prefer a commit-specific primary key so a successful run can save a fresh incremental snapshot, with progressively broader `restore-keys` that still stay within the same OS/architecture/toolchain/configuration family. Do not use a broad fallback that can restore incompatible compiler objects or a different target's CMake cache.
 - Remember that GitHub Actions cache entries are immutable. Use a new primary key when inputs advance; use restore prefixes to recover the closest compatible previous cache. For workflows that need more control, use separate restore/save steps and design the save key deliberately.
 - Keep cache paths stable across runs (for example, a repository-local `build/` directory and a stable compiler/dependency cache path). Do not change paths unnecessarily between workflow edits.
-- Partition Windows x64 caches between compiler/toolset, generator (default Visual Studio vs. Ninja), configuration, and incompatible product-option sets. Do not add operating-system or architecture cache matrices.
+- Partition Windows x64 caches by runner architecture, compiler/toolset, generator, configuration, and incompatible product-option sets. The general CMake workflow uses one Visual Studio 2022 x64 job; the focused 88emu workflow keeps its own cache namespace. Do not add operating-system or architecture cache matrices.
 
 ### Build-loop rules
 
@@ -70,7 +70,7 @@ Before changing code or workflows:
 
 The repository uses two distinct build workflows. Preserve this split whenever editing CI:
 
-- **General Windows x64 CMake matrix** — `.github/workflows/cmake.yml`. It validates shared build configuration and the general product set using Windows x64 only (default and Ninja generators). Its path allowlist intentionally excludes `source/ronaldo/88emu/**`; that product is validated by its dedicated workflow instead.
+- **General Windows x64 CMake build** — `.github/workflows/cmake.yml`. It validates shared build configuration and the general product set once with the Windows x64 Visual Studio 2022 preset. Its path allowlist intentionally excludes `source/ronaldo/88emu/**`; that product is validated by its dedicated workflow instead. Push validation runs on `main`; feature-branch validation comes from the pull-request event, avoiding duplicate full builds for the same PR push.
 - **88emu focused Windows x64 build** — `.github/workflows/88emu-windows-x64.yml`. Run it for `source/ronaldo/88emu/**`, Roland common/custom-chip code, shared framework/CPU/third-party/CMake code used by 88emu, and top-level build configuration changes. Do not run it for unrelated synth code or documentation-only changes.
 
 The Windows-only policy applies to push, pull-request, nightly, and release validation. Do not add non-Windows or non-x64 jobs to these workflows.

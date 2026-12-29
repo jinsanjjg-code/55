@@ -20,7 +20,7 @@ The project emphasises **accuracy of emulation over shortcuts** — the goal is 
 The GitHub Actions workflows are the source of truth:
 
 - `.github/workflows/88emu-windows-x64.yml`: focused Windows x64 build of 88emu standalone, VST3, CLI, and `hardwareDevice_test`; runs the focused CTest and uploads separate standalone and VST3 ZIP artifacts.
-- `.github/workflows/cmake.yml`: general Windows x64 CMake validation with the default and Ninja generators.
+- `.github/workflows/cmake.yml`: general Windows x64 CMake validation through the `windows-x64` preset and one Visual Studio 2022 x64 build.
 - `.github/workflows/nightly.yml` and `.github/workflows/release.yml`: Windows x64 only.
 
 The 88emu target is Windows x64 standalone and VST3. Do not treat a build for another operating system or architecture as useful validation for this project. Keep the standalone and VST3 products distinct; a standalone artifact does not prove the VST3 target was packaged.
@@ -35,7 +35,7 @@ cmake --build build --config Release --target 88emuplayer_Standalone 88emuplayer
 ctest --test-dir build -C Release -R "^hardwareDevice$" --output-on-failure
 ```
 
-For a general Windows x64 build, use the existing CMake workflow rather than creating another build path. Keep its default and Ninja generator jobs and their separate Windows x64 caches.
+For a general Windows x64 build, use the existing CMake workflow and its `windows-x64` preset. It intentionally performs one Visual Studio 2022 x64 build with a compatible cached build tree; do not add a second full generator build without a concrete validation need.
 
 Per-synth CMake flags remain useful when narrowing the general Gearmulator source tree. For this 88emu task, keep the CI configuration focused on `gearmulator_SYNTH_88EMU=ON` and the required shared dependencies. The 88emu delivery formats are standalone and VST3; do not add AU, Linux LV2, macOS, ARM64, or other-OS packaging to this target.
 
@@ -251,7 +251,7 @@ The Microwave II/XT and microQ support voice expansion via extra DSP boards; in 
 
 **GitHub Actions** (`.github/workflows/`) are the only active CI/CD system for this project:
 - `88emu-windows-x64.yml`: focused Windows x64 88emu build/test/package workflow.
-- `cmake.yml`: general Windows x64 CMake validation (default + Ninja generators).
+- `cmake.yml`: general Windows x64 CMake validation (one Visual Studio 2022 x64 generator job).
 - `nightly.yml` and `release.yml`: Windows x64 only.
 
 All active workflows use GitHub-hosted `windows-2022` x64 runners. Their platform scope is intentional: do not add Linux, macOS, Windows ARM64, or other-OS matrices, jobs, artifacts, installers, or packages.

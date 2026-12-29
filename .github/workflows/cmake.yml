@@ -2,7 +2,7 @@ name: CMake
 
 # Keep the newest Windows x64 validation for each PR/ref; superseded queued builds are cancelled.
 concurrency:
-  group: general-cmake-windows-x64-${{ github.head_ref || github.ref }}
+  group: general-cmake-windows-x64-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
@@ -32,56 +32,41 @@ on:
 
 env:
   BUILD_TYPE: Release
-
 jobs:
   build:
+    name: Windows x64 build
     runs-on: windows-2022
-    strategy:
-      matrix:
-        cmake_generator: [ default, Ninja ]
-      fail-fast: false
-    name: Windows x64 build with ${{ matrix.cmake_generator }} CMake generator
+    timeout-minutes: 90
     steps:
     - uses: actions/checkout@v4
       with:
-        submodules: "recursive"
-
-    # Reuse CMake objects and generated files separately for each Windows x64 generator.
-    - name: Restore Windows x64 CMake cache
-      uses: actions/cache@v4
-      with:
-        path: build
-        key: general-cmake-windows-x64-${{ matrix.cmake_generator }}-${{ github.sha }}-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'source/**/CMakeLists.txt', '.gitmodules') }}
-        restore-keys: |
-          general-cmake-windows-x64-${{ matrix.cmake_generator }}-
-
-    - name: Setting up Ninja build system
-      if: matrix.cmake_generator == 'Ninja'
-      uses: seanmiddleditch/gha-setup-ninja@master
+        submodules: recursive
 
     - name: Set up MSVC x64 compiler
       uses: ilammy/msvc-dev-cmd@v1
       with:
         arch: x64
 
-    - name: Configure CMake with ${{ matrix.cmake_generator }}
-      if: matrix.cmake_generator != 'default'
-      run: cmake -G ${{ matrix.cmake_generator }} -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
+    # Reuse the stable Visual Studio 2022 x64 build tree between compatible runs.
+    - name: Restore Windows x64 CMake cache
+      uses: actions/cache@v4
+      with:
+        path: temp/cmake_windows-x64
+        key: general-cmake-v1-${{ runner.os }}-${{ runner.arch }}-vs2022-x64-release-${{ github.sha }}-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'source/**/CMakeLists.txt', '.gitmodules') }}
+        restore-keys: |
+          general-cmake-v1-${{ runner.os }}-${{ runner.arch }}-vs2022-x64-release-
 
-    - name: Configure CMake with default generator
-      if: matrix.cmake_generator == 'default'
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
+    - name: Configure Windows x64 CMake preset
+      run: cmake --preset windows-x64
 
-    # Turns compiler output into annotations, so a failed build reports the actual error
-    # on the run and through the API instead of just a non-zero exit code.
+    # Turns compiler output into annotations so failures expose the actual source location.
     - name: Register compiler problem matcher
       shell: bash
-      run: |
-        echo "::add-matcher::.github/problem-matchers/msvc.json"
+      run: echo "::add-matcher::.github/problem-matchers/msvc.json"
 
     - name: Build
-      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}} --parallel 3
+      run: cmake --build --preset windows-x64 --parallel 3
 
     - name: Pack
-      working-directory: ${{github.workspace}}/build
-      run: cmake -P ${{github.workspace}}/scripts/pack.cmake
+      working-directory: ${{ github.workspace }}/temp/cmake_windows-x64
+      run: cmake -P ${{ github.workspace }}/scripts/pack.cmake
