@@ -82,7 +82,8 @@ namespace emu88Player
         if (auto savedState = adoptedConfig->getXmlValue("audioSetup"))
         {
             const auto error =
-                holder->deviceManager.initialise(0, m_processor.getMainBusNumOutputChannels(), savedState.get(), true);
+                holder->deviceManager.initialise(m_processor.getMainBusNumInputChannels(),
+                                                        m_processor.getMainBusNumOutputChannels(), savedState.get(), true);
             if (error.isNotEmpty())
                 juce::Logger::writeToLog("Unable to restore 88emuPlayer audio/MIDI settings: " + error);
         }
