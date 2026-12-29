@@ -23,6 +23,10 @@ namespace emu88Lib
 	struct Sc8850TestAccess final
 	{
 		static uint8_t read(Sc8850& _board, const uint8_t _reg) { return _board.gateArrayRead(_reg); }
+		static void setSerialOutput(Sc8850& _board, const size_t _channel, const std::vector<uint8_t>& _bytes)
+		{
+			_board.m_midiOut.at(_channel) = _bytes;
+		}
 	};
 }
 
@@ -143,6 +147,36 @@ int main()
 		board.setButton(valuePush, false);
 		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceKey);
 		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterKeyData), 0x07u); // ENCSW released.
+	}
+
+	// DIN mode is selected before the SH-2's first reset so firmware samples the MIDI ADC strap.
+	{
+		Sc8850 board(std::vector<uint8_t>(Sc8850::CpuRomSize),
+		             std::vector<uint8_t>(Sc8850::ProgramRomSize, 0xff),
+		             std::vector<uint8_t>(Sc8850::DataRomSize, 0xff), {}, {}, false,
+		             Sc8850::MidiTransport::Sci);
+		CHECK(board.isValid());
+		CHECK_EQ(static_cast<unsigned>(board.midiTransport()),
+		         static_cast<unsigned>(Sc8850::MidiTransport::Sci));
+
+		// The two physical TX channels must be returned independently, not merged.
+		Sc8850TestAccess::setSerialOutput(board, 0, {0x90, 60, 100});
+		Sc8850TestAccess::setSerialOutput(board, 1, {0x91, 61, 90});
+		std::array<std::vector<uint8_t>, 2> outputs;
+		board.readPhysicalMidiOut(outputs);
+		CHECK_EQ(outputs[0].size(), 3u);
+		CHECK_EQ(outputs[1].size(), 3u);
+		CHECK_EQ(outputs[0][0], 0x90u);
+		CHECK_EQ(outputs[0][1], 60u);
+		CHECK_EQ(outputs[1][0], 0x91u);
+		CHECK_EQ(outputs[1][1], 61u);
+
+		// A later read contains only bytes newly emitted on that output.
+		Sc8850TestAccess::setSerialOutput(board, 1, {0x81, 61, 0});
+		board.readPhysicalMidiOut(outputs);
+		CHECK_EQ(outputs[0].size(), 0u);
+		CHECK_EQ(outputs[1].size(), 3u);
+		CHECK_EQ(outputs[1][0], 0x81u);
 	}
 
 	namespace fs = baseLib::filesystem;
