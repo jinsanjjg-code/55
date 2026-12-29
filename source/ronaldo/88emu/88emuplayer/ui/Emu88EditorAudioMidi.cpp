@@ -378,6 +378,33 @@ namespace emu88Player
                     static_cast<size_t>(std::clamp(_selected, 0, static_cast<int>(_labels.size()) - 1)), false);
         };
 
+        const bool isSc8850 = m_processor.deviceModel() == emu88Lib::DeviceModel::Sc8850;
+        if (auto* transportRow = m_settingsRoot->GetElementById("sc8850MidiTransportRow"))
+            juceRmlUi::helper::setVisible(transportRow, isSc8850);
+        if (auto* transportCombo = combo("sc8850MidiTransport"))
+        {
+            const std::vector<Rml::String> modes{
+                "USB (four part groups A-D)",
+                "DIN MIDI (IN 1 = A, IN 2 = B)"
+            };
+            initialiseCombo(transportCombo, modes, m_processor.sc8850DinMidi() ? 1 : 0);
+            juceRmlUi::EventListener::Add(
+                transportCombo, Rml::EventId::Change,
+                [this, transportCombo](Rml::Event&)
+                {
+                    const auto selected = transportCombo->getSelectedIndex();
+                    if (selected < 0 || selected > 1)
+                        return;
+                    if (!m_processor.setSc8850DinMidi(selected == 1))
+                    {
+                        genericUI::MessageBox::showOk(genericUI::MessageBox::Icon::Warning, "88emuPlayer",
+                            "Unable to restart the SC-8850 in the selected MIDI transport mode.");
+                    }
+                    persistAudioMidiSettings();
+                    reopenSettings("pageSettingsMidi", "btSettingsMidi");
+                });
+        }
+
         auto midiOutputs = juce::MidiOutput::getAvailableDevices();
         for (int i = midiOutputs.size(); --i >= 0;)
             if (jucePlayer::PortMidiBridge::isOwnVirtualPortName(midiOutputs[i].name))
@@ -440,7 +467,7 @@ namespace emu88Player
             if (auto* empty = m_settingsRoot->GetElementById("midiInputEmpty"))
                 juceRmlUi::helper::setVisible(empty, midiInputs.isEmpty());
             // Groups the current device lacks stay selectable, dimmed: their messages are dropped.
-            const auto deviceGroups = emu88Lib::getDeviceProfile(m_processor.deviceModel()).groupCount;
+            const auto deviceGroups = m_processor.midiGroupCount();
             for (int i = 0; i < midiInputs.size(); ++i)
             {
                 const auto& device = midiInputs[i];
