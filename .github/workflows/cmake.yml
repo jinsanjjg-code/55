@@ -2,17 +2,26 @@ name: CMake
 
 on:
   push:
-    paths-ignore:
-      - 'source/ronaldo/88emu/**'
-      - 'doc/readme/88emuPlayer.md'
-      - '.github/workflows/88emu-windows-x64.yml'
+    paths:
+      # Shared build definitions and build/package scripts.
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - '.gitmodules'
       - '.github/workflows/cmake.yml'
+      - 'scripts/**'
+      # Build all products for shared/source changes, except 88emu which has
+      # its own focused Windows x64 workflow.
+      - 'source/**'
+      - '!source/ronaldo/88emu/**'
   pull_request:
-    paths-ignore:
-      - 'source/ronaldo/88emu/**'
-      - 'doc/readme/88emuPlayer.md'
-      - '.github/workflows/88emu-windows-x64.yml'
+    paths:
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - '.gitmodules'
       - '.github/workflows/cmake.yml'
+      - 'scripts/**'
+      - 'source/**'
+      - '!source/ronaldo/88emu/**'
 
 env:
   BUILD_TYPE: Release

@@ -62,6 +62,28 @@ Before changing code or workflows:
 5. Keep the cache key tied to the actual configuration and explain any intentionally uncached step (for example, a cheap operation, sensitive material, or an output that should be uploaded as an artifact).
 6. After the workflow change, verify that Actions reports a cache hit or miss as expected and that the job still builds correctly. Report cache behavior only when it is visible in logs or job output.
 
+
+
+## Path-filtered CI: run only the builds affected by a change
+
+The repository uses two distinct build workflows. Preserve this split whenever editing CI:
+
+- **General cross-platform CMake matrix** — `.github/workflows/cmake.yml`. Run it for top-level CMake configuration, submodule configuration, shared build/package scripts, or source changes that affect the general product set. Its path allowlist intentionally excludes `source/ronaldo/88emu/**`; that product is validated by its dedicated workflow instead.
+- **88emu focused Windows x64 build** — `.github/workflows/88emu-windows-x64.yml`. Run it for `source/ronaldo/88emu/**`, Roland common/custom-chip code, shared framework/CPU/third-party/CMake code used by 88emu, and top-level build configuration changes. Do not run it for unrelated synth code or documentation-only changes.
+
+### Required trigger-filter rules
+
+- Use explicit `paths:` allowlists for both `push` and `pull_request`; keep the two lists synchronized.
+- Documentation-only edits must not start compiler/build/package jobs. This includes Markdown documentation, `README.md`, `AGENTS.md`, `CLAUDE.md`, and content under `doc/**`, unless a future documented generator/build dependency makes a particular file a real build input.
+- Keep the 88emu player guide out of compile triggers. A documentation change to `doc/readme/88emuPlayer.md` alone does not require a binary rebuild.
+- A change to workflow/build configuration files may trigger the workflow it configures so that CI changes are validated. Source changes should trigger only workflows whose products depend on those source paths.
+- Do not use a broad `source/**` allowlist in a product-specific workflow unless the product genuinely depends on every source subtree. List the product's own source plus its shared dependencies explicitly.
+- When adding or moving a source dependency, update the relevant workflow path filters in the same change. Base the filter on the actual CMake target/library dependency graph, not on convenience.
+- Keep `workflow_dispatch` for intentional manual validation, even when a push/PR path filter does not match.
+- If a change is docs-only, verify that no build workflow was triggered and report that no compile was expected. If a source change is made, verify that the appropriate focused or cross-platform workflow was triggered.
+
+This path filtering complements caching: path filters prevent unnecessary jobs from starting; compatible caches shorten the jobs that legitimately run. Do not use caching as a substitute for correct workflow selection.
+
 ## Expected completion report
 
 For repository changes, summarize the commit and changed paths, then link the relevant GitHub Actions run. State whether the runner completed checkout, configuration, compilation, tests, packaging, and artifact upload. Mention cache hits/misses only when verified. Link the actual artifact when available; do not substitute an older artifact for a build that has not produced one.
