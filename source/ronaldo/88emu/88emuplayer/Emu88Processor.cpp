@@ -370,7 +370,8 @@ namespace emu88Player
 	}
 
 	bool Processor::replaceDevice(const emu88Lib::DeviceModel _model, const bool _persistModel,
-	                              const uint64_t heldButtons, const bool _runFactoryReset)
+	                              const uint64_t heldButtons, const bool _runFactoryReset,
+	                              const std::optional<bool> _sc8850DinMidiOverride)
 	{
 		if(!emu88Lib::isDeviceModelValue(static_cast<uint32_t>(_model)))
 			return false;
@@ -380,11 +381,16 @@ namespace emu88Player
 		(void)emu88Lib::RomLoader::rescan();
 
 		auto boot = bootOptions();
+		if(_sc8850DinMidiOverride)
+			boot.sc8850DinMidi = *_sc8850DinMidiOverride;
 		if(!_runFactoryReset)
 			boot.factoryReset = false; // A hardware-switch power cycle must not erase user flash settings.
 		boot.initialPanelButtons = heldButtons;
 		auto replacementDevice =
 			std::make_unique<emu88Lib::HardwareDevice>(createDeviceParams(_model), boot, m_pcmCard, m_styleCard);
+		// A transport-only power cycle must preserve the currently working board if construction fails.
+		if(_sc8850DinMidiOverride && !replacementDevice->isValid())
+			return false;
 		replacementDevice->setAnalogOutputMode(m_analogOutputMode);
 		auto replacementEngine = std::make_unique<synthLib::Plugin>(
 			replacementDevice.get(), [](synthLib::Device*) { return nullptr; });
@@ -412,6 +418,8 @@ namespace emu88Player
 			m_device = std::move(replacementDevice);
 			m_engine = std::move(replacementEngine);
 			m_deviceModel = _model;
+			if(_sc8850DinMidiOverride)
+				m_sc8850DinMidi.store(*_sc8850DinMidiOverride, std::memory_order_release);
 			++m_deviceGeneration;
 			m_partState.setModel(_model, catalog);
 			m_laDialect = emu88Lib::mt32::isMt32Model(_model);
@@ -474,21 +482,19 @@ namespace emu88Player
 		if(m_sc8850DinMidi.load(std::memory_order_acquire) == _enabled)
 			return true;
 
-		const auto previous = m_sc8850DinMidi.load(std::memory_order_acquire);
-		m_sc8850DinMidi.store(_enabled, std::memory_order_release);
+		// The rear COMPUTER switch is sampled at power-on. Build the replacement with
+		// the requested strap, then publish the new mode and board together under the
+		// callback lock. A mode-only restart must never trigger factory initialization.
+		if(isPoweredOn() && hasValidRom())
+		{
+			if(!replaceDevice(m_deviceModel, false, 0, false, _enabled))
+				return false;
+		}
+		else
+			m_sc8850DinMidi.store(_enabled, std::memory_order_release);
+
 		m_config->setValue(g_sc8850DinMidiKey, _enabled);
 		m_config->saveIfNeeded();
-
-		// The rear COMPUTER switch is sampled at power-on. Reboot a valid running board
-		// so the new ADC strap is observed before firmware starts; save the preference
-		// even when the ROM set is unavailable and the board is currently off.
-		if(isPoweredOn() && hasValidRom() && !replaceDevice(m_deviceModel, false, 0, false))
-		{
-			m_sc8850DinMidi.store(previous, std::memory_order_release);
-			m_config->setValue(g_sc8850DinMidiKey, previous);
-			m_config->saveIfNeeded();
-			return false;
-		}
 		return true;
 	}
 
