@@ -154,6 +154,48 @@ namespace emu88Player
                 });
         }
 
+        // The SC-88Pro has rear-panel stereo AUDIO INPUT jacks. Keep input disabled
+        // until the user selects an actual endpoint; the processor bus stays available.
+        juce::StringArray inputNames;
+        if (currentType)
+            inputNames = currentType->getDeviceNames(true);
+        std::vector<Rml::String> inputLabels{"<none>"};
+        int selectedInput = 0;
+        for (int i = 0; i < inputNames.size(); ++i)
+        {
+            inputLabels.push_back(inputNames[i].toStdString());
+            if (inputNames[i] == setup.inputDeviceName)
+                selectedInput = i + 1;
+        }
+        if (auto* inputCombo = combo("audioInputDevice"))
+        {
+            initialiseCombo(inputCombo, inputLabels, selectedInput);
+            juceRmlUi::EventListener::Add(
+                inputCombo, Rml::EventId::Change,
+                [this, inputCombo, inputNames](Rml::Event&)
+                {
+                    const auto selected = inputCombo->getSelectedIndex();
+                    const auto index = selected - 1;
+                    if (selected < 0 || index >= inputNames.size())
+                        return;
+                    if (auto* currentHolder = juce::StandalonePluginHolder::getInstance())
+                    {
+                        auto newSetup = currentHolder->deviceManager.getAudioDeviceSetup();
+                        newSetup.inputDeviceName = index >= 0 ? inputNames[index] : juce::String{};
+                        newSetup.inputChannels.clear();
+                        newSetup.useDefaultInputChannels = false;
+                        if (index >= 0)
+                            newSetup.inputChannels.setRange(0, 2, true);
+                        const auto error = currentHolder->deviceManager.setAudioDeviceSetup(newSetup, true);
+                        if (error.isNotEmpty())
+                            genericUI::MessageBox::showOk(genericUI::MessageBox::Icon::Warning, "88emuPlayer",
+                                                          error.toStdString());
+                        persistAudioMidiSettings();
+                        reopenSettings("pageSettingsAudio", "btSettingsAudio");
+                    }
+                });
+        }
+
         if (auto* warning = m_settingsRoot->GetElementById("audioChannelWarning"))
         {
             const auto text =
