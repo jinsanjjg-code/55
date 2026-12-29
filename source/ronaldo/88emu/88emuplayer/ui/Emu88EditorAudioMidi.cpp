@@ -362,6 +362,14 @@ namespace emu88Player
         if (auto* refreshButton = m_settingsRoot->GetElementById("btRefreshMidiInputs"))
             juceRmlUi::EventListener::AddClick(refreshButton, [this]
             {
+                // Windows MIDI device removal can leave an old MidiOutput handle alive.
+                // Reopen the saved DIN endpoints before rebuilding the device list.
+                for (uint8_t port = 0; port < 2; ++port)
+                {
+                    const auto identifier = m_processor.sc8850DinMidiOutputIdentifier(port);
+                    if (identifier.isNotEmpty())
+                        (void)m_processor.setSc8850DinMidiOutput(port, identifier, true);
+                }
                 reopenSettings("pageSettingsMidi", "btSettingsMidi");
             });
 

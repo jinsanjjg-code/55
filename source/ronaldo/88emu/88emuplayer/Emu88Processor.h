@@ -98,7 +98,7 @@ namespace emu88Player
 		// The standalone app can route SC-8850 DIN OUT 1 and OUT 2 to different Windows endpoints.
 		bool supportsSc8850DinMidiOutputEndpoints() const { return m_standaloneMidiOutputEndpoints; }
 		juce::String sc8850DinMidiOutputIdentifier(uint8_t _port) const;
-		bool setSc8850DinMidiOutput(uint8_t _port, const juce::String& _identifier);
+		bool setSc8850DinMidiOutput(uint8_t _port, const juce::String& _identifier, bool _forceReopen = false);
 		bool restartDevice();
 		bool isPoweredOn() const { return m_device != nullptr; }
 		bool setPower(bool enabled, uint64_t heldButtons = 0);

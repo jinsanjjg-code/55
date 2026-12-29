@@ -557,7 +557,8 @@ namespace emu88Player
 		return m_config->getValue(sc8850DinMidiOutputKey(_port));
 	}
 
-	bool Processor::setSc8850DinMidiOutput(const uint8_t _port, const juce::String& _identifier)
+	bool Processor::setSc8850DinMidiOutput(const uint8_t _port, const juce::String& _identifier,
+                                      const bool _forceReopen)
 	{
 		if(_port >= 2 || !m_standaloneMidiOutputEndpoints ||
 		   m_deviceModel != emu88Lib::DeviceModel::Sc8850 || !sc8850DinMidi())
@@ -566,7 +567,7 @@ namespace emu88Player
 		if(currentIdentifier == _identifier)
 		{
 			const std::lock_guard<std::mutex> lock(m_sc8850DinMidiOutputsMutex);
-			if(_identifier.isEmpty() || m_sc8850DinMidiOutputs[_port])
+			if(_identifier.isEmpty() || (m_sc8850DinMidiOutputs[_port] && !_forceReopen))
 				return true;
 			// The saved device may have been disconnected at startup and reconnected since.
 		}
