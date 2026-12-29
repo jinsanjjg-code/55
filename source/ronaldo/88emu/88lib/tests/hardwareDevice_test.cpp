@@ -139,6 +139,58 @@ int main()
 	for(const auto* name : {"cm32p_wave0.bin", "cm32p_wave1.bin", "cm32p_wave2.bin"}) write(name, wave);
 	synthLib::RomLoader::setSearchPath(folder);
 	emu88Lib::RomLoader::rescan();
+
+	// The SC-88Pro exposes the stereo rear AUDIO INPUT path to the host. Its
+	// line input is mixed dry after the synth output path; no ROM is needed to
+	// verify the host/device channel contract and unity-gain routing.
+	{
+		DeviceCreateParams inputParams;
+		inputParams.customData = static_cast<uint32_t>(DeviceModel::Sc88Pro);
+		HardwareDevice inputDevice(inputParams, BootOptions{false, false});
+		CHECK_EQ(inputDevice.getChannelCountIn(), 2u);
+		std::array<float, 4> inputLeft{0.125f, -0.25f, 0.5f, -0.75f};
+		std::array<float, 4> inputRight{-0.5f, 0.25f, -0.125f, 0.75f};
+		std::array<float, 4> outputLeft{}, outputRight{};
+		TAudioInputs inputs{};
+		inputs[0] = inputLeft.data();
+		inputs[1] = inputRight.data();
+		TAudioOutputs outputs{};
+		outputs[0] = outputLeft.data();
+		outputs[1] = outputRight.data();
+		std::vector<SMidiEvent> midiOutput;
+		inputDevice.process(inputs, outputs, inputLeft.size(), {}, midiOutput);
+		for(size_t i = 0; i < inputLeft.size(); ++i)
+		{
+			CHECK_EQ(outputLeft[i], inputLeft[i]);
+			CHECK_EQ(outputRight[i], inputRight[i]);
+		}
+	}
+
+	// The SC-8850 has no corresponding line-input jacks; host input must not
+	// be advertised or leak into its stereo synth output.
+	{
+		DeviceCreateParams noInputParams;
+		noInputParams.customData = static_cast<uint32_t>(DeviceModel::Sc8850);
+		HardwareDevice noInputDevice(noInputParams, BootOptions{false, false});
+		CHECK_EQ(noInputDevice.getChannelCountIn(), 0u);
+		std::array<float, 4> inputLeft{0.125f, -0.25f, 0.5f, -0.75f};
+		std::array<float, 4> inputRight{-0.5f, 0.25f, -0.125f, 0.75f};
+		std::array<float, 4> outputLeft{}, outputRight{};
+		TAudioInputs inputs{};
+		inputs[0] = inputLeft.data();
+		inputs[1] = inputRight.data();
+		TAudioOutputs outputs{};
+		outputs[0] = outputLeft.data();
+		outputs[1] = outputRight.data();
+		std::vector<SMidiEvent> midiOutput;
+		noInputDevice.process(inputs, outputs, inputLeft.size(), {}, midiOutput);
+		for(size_t i = 0; i < outputLeft.size(); ++i)
+		{
+			CHECK_EQ(outputLeft[i], 0.0f);
+			CHECK_EQ(outputRight[i], 0.0f);
+		}
+	}
+
 	DeviceCreateParams params;
 	params.customData = static_cast<uint32_t>(DeviceModel::Cm32p);
 	HardwareDevice device(params);
