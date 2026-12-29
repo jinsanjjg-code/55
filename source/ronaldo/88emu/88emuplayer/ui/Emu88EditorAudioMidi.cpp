@@ -83,7 +83,7 @@ namespace emu88Player
                         const auto error = jucePlayer::selectAudioDeviceType(currentHolder->deviceManager,
                                                                              typeNames[static_cast<size_t>(index)],
                                                                              m_processor.getMainBusNumOutputChannels(),
-                                                                             m_processor.getMainBusNumInputChannels());
+                                                                             m_processor.getMainBusNumInputChannels(), true);
                         if (error.isNotEmpty())
                             genericUI::MessageBox::showOk(genericUI::MessageBox::Icon::Warning, "88emuPlayer",
                                                           error.toStdString());
