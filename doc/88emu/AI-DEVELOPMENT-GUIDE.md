@@ -204,7 +204,9 @@ Do not flatten the Sound Canvas MIDI architecture into a single undifferentiated
 - Preserve `SMidiEvent::port` all the way from host input through the device to MIDI output.
 - SC-88Pro connector selection and routing modes are distinct concerns: physical IN B front/rear selector, logical A/B group mapping, X-connect/merge modes, and MIDI OUT/THRU behavior must be modelled independently.
 - The SC-8850's rear COMPUTER switch selects USB, SERIAL (PC/Mac), or MIDI operation. In USB mode, the manual's routing diagram exposes the four USB part-group cables A-D. In MIDI mode, DIN IN 1 feeds part group A and DIN IN 2 feeds group B; groups C/D are not available, and USB/Serial computer data is disabled. The user manual says to power off before changing the rear switch. See [official Owner's Manual p.17](https://static.roland.com/assets/media/pdf/SC-8850_OM.pdf#page=17) and [p.22](https://static.roland.com/assets/media/pdf/SC-8850_OM.pdf#page=22).
-- The board implementation exposes `MidiTransport::Usb/Sci`, `sciMidiIn()`, and `readPhysicalMidiOut()`. However, the current `HardwareDevice` adapter still sends host events through `usbMidiIn()` and collects only `readMidiOut()`; the SCI/DIN path is not connected to the host/UI. Do not claim DIN mode is supported until input A/B mapping, output 1/2 routing, transport selection/persistence, and the firmware-visible switch setting are implemented and tested. Do not equate the physical DIN mode with the PC/Mac RS-422 serial connection without tracing the separate connector path.
+- `BootOptions::sc8850DinMidi` feeds the COMPUTER-switch mode into the board constructor before its first CPU reset, so the firmware sees the ADC strap at boot. The MIDI settings page exposes USB (four groups) or DIN MIDI (two groups); changing the mode persists it and restarts a valid running SC-8850, matching the manual's power-cycle requirement.
+- In USB mode, `HardwareDevice` keeps the four-cable `usbMidiIn()` / `readMidiOut()` path. In DIN mode, host input events on logical ports A/B are serialized into SCI channels 0/1. The two SCI transmit byte queues are parsed independently into MIDI events; SCI0 is identified as MIDI OUT 2 and SCI1 as MIDI OUT 1 by the board wiring comment, so the adapter maps those to host output ports 1 and 0 respectively.
+- Windows limitation: the current standalone UI selects one JUCE MIDI output endpoint and the JUCE plugin exposes one MIDI output stream. The adapter retains the separate OUT 1/OUT 2 port identities internally, but Windows does not currently offer two independently selectable DIN output endpoints. Do not claim two physical MIDI outputs have been independently tested or routed to separate Windows devices until that host layer is extended. The Serial (PC/Mac) COMPUTER position remains out of scope; do not equate it with DIN MIDI.
 - Sub-MCU high-level emulation is a compatibility boundary. If replacing HLE with instruction-level emulation, first establish the ROM identity, boot protocol, timing, and deterministic integration tests.
 
 ## 8. Regression tests and verification
@@ -218,9 +220,10 @@ The main integration test is:
 - CTest name: `hardwareDevice`
 - CMake registration: `source/ronaldo/88emu/88lib/CMakeLists.txt`
 
-Current tests cover several transport/board concerns and the SC-88Pro low-level LED/matrix/display-enable behavior. The tests also exercise the SC-8850 VALUE PUSH/encoder gate-array event sequence using synthetic ROM-sized buffers, without redistributing firmware. The 2026-12-29 changes add audio-input regression coverage:
+Current tests cover several transport/board concerns and the SC-88Pro low-level LED/matrix/display-enable behavior. The tests exercise the SC-8850 VALUE PUSH/encoder gate-array event sequence and the DIN-mode transport selection / independent SCI TX byte queues using synthetic ROM-sized buffers, without redistributing firmware. The 2026-12-29 changes add audio-input regression coverage:
 
 - SC-8850 queues the VALUE PUSH direct-pin event before a simultaneous encoder detent and then queues the release event; this tests the board/firmware bus contract, not the RML pointer gesture itself.
+- SC-8850 can be constructed in SCI/DIN mode before its first CPU reset, and its two SCI output byte queues are returned independently without merging or replaying previously read bytes.
 - SC-88Pro advertises exactly two input channels.
 - A stereo input buffer is mixed into the left/right output at unity when the board is selected.
 - SC-8850 advertises zero input channels and does not leak a supplied host buffer into its output.
@@ -279,7 +282,7 @@ These are known open items, not permission to invent behavior:
 | SC-88Pro input-volume knob | Not modelled as the hardware potentiometer | Measure curve and determine whether it is in analog input gain or another path. |
 | SC-88Pro front/rear MIDI IN B | Manual documents mutually exclusive selection; complete host UI/physical route fidelity remains unverified | Trace sub-MCU and firmware selection; test both connector cases and state persistence. |
 | SC-88Pro MIDI A/B routing modes | Manual documents modes; ensure end-to-end implementation matches each mode | Trace firmware settings, two UARTs, ports, and each routing mode with test vectors. |
-| SC-8850 USB/DIN MIDI transport | Board exposes USB and SCI/DIN APIs, but the host adapter currently routes only USB. The owner manual confirms DIN IN1→A, IN2→B, and disables C/D in MIDI mode. | Implement the COMPUTER-switch setting, two independent DIN input/output routes, A/B-only host routing, and transport persistence; test the switch/firmware path and physical connectors. |
+| SC-8850 USB/DIN MIDI transport | USB four-group and SCI two-group modes now feed the firmware separately; DIN SCI TX channels are parsed into port-tagged events. Windows standalone/plug-in output still exposes one host MIDI output stream, so separate OUT1/OUT2 endpoint selection is not implemented. | Validate DIN input with a two-port Windows MIDI interface; add two independently selectable Windows output endpoints or multi-bus host output support; compare DIN OUT1/OUT2 with hardware. |
 | SC-8850 LCD contrast | Service Test 4 adjusts contrast with VALUE encoder; UI does not model analog contrast | Determine whether there is a firmware-visible value or physical-only voltage control. |
 | SC-88Pro LCD busy timing | Current delay is a documented heuristic, not measured timing | Capture busy/read traces or derive exact timing from controller/firmware tests. |
 | Sub-MCU execution | SC-88Pro and SC-8850 use high-level emulation in parts of the control/MIDI path | Keep protocol tests; replace HLE only with verified ROM evidence and timing/boot tests. |
@@ -292,7 +295,7 @@ Recommended order after this change:
 3. Build end-to-end SC-88Pro connector/routing tests (A/B routing modes and B Front/Rear selection).
 4. Add SC-8850 service Test 3/Test 4 test vectors for matrix, direct switches, LEDs, and encoder.
 5. Measure physical input/volume curves and LCD busy timing before modelling them.
-6. Implement the SC-8850 USB/DIN transport only after tracing the complete firmware/connector path; then address sub-MCU HLE.
+6. Validate the new SC-8850 DIN input path on Windows hardware; implement separate host endpoints for MIDI OUT 1/2; then address sub-MCU HLE.
 
 ## 10. Change checklist for future AI agents
 
