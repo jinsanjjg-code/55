@@ -81,9 +81,12 @@ namespace emu88Player
         // settings so a stale legacy JUCE settings file cannot win at startup.
         if (auto savedState = adoptedConfig->getXmlValue("audioSetup"))
         {
+            const bool hasExplicitInput =
+                savedState->getStringAttribute("audioInputDeviceName").isNotEmpty() ||
+                savedState->getStringAttribute("audioDeviceName").isNotEmpty();
             const auto error =
-                holder->deviceManager.initialise(m_processor.getMainBusNumInputChannels(),
-                                                        m_processor.getMainBusNumOutputChannels(), savedState.get(), true);
+                holder->deviceManager.initialise(hasExplicitInput ? m_processor.getMainBusNumInputChannels() : 0,
+                                                 m_processor.getMainBusNumOutputChannels(), savedState.get(), true);
             if (error.isNotEmpty())
                 juce::Logger::writeToLog("Unable to restore 88emuPlayer audio/MIDI settings: " + error);
         }
