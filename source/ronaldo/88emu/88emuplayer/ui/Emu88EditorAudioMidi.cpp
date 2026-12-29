@@ -388,8 +388,10 @@ namespace emu88Player
 
         const bool isSc8850 = m_processor.deviceModel() == emu88Lib::DeviceModel::Sc8850;
         const bool isSc88Pro = m_processor.deviceModel() == emu88Lib::DeviceModel::Sc88Pro;
+        // Front/Rear source identity exists only for Standalone's physical MIDI endpoints.
+        const bool hasStandaloneMidiInputs = m_processor.midiInputRouting() != nullptr;
         if (auto* bSelectRow = m_settingsRoot->GetElementById("sc88ProMidiInBSelectRow"))
-            juceRmlUi::helper::setVisible(bSelectRow, isSc88Pro);
+            juceRmlUi::helper::setVisible(bSelectRow, isSc88Pro && hasStandaloneMidiInputs);
         if (auto* bSelectCombo = combo("sc88ProMidiInBSelect"))
         {
             const std::vector<Rml::String> choices{"Rear MIDI IN B", "Front MIDI IN B"};
