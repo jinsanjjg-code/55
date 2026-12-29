@@ -2,6 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+
+> **Repository-wide AI development policy:** Read the root `AGENTS.md` before starting work. It is the shared instruction source for all AI coding agents and defines the required GitHub-first, GitHub-hosted-runner workflow and cache-first build policy. The commands below are useful build references, but AI-assisted development and authoritative builds must use GitHub Actions on a GitHub-hosted runner unless the user explicitly asks for a local build. The user's PC is for final hands-on application/DAW/MIDI/audio validation, not the primary development or build machine.
+
 ## Project Overview
 
 Gearmulator is a low-level IC emulator that recreates classic virtual analog synthesizers (Access Virus, Waldorf microQ/XT, Clavia Nord Lead 2x, Roland JP-8000/JP-8080) by emulating original DSP56300, MC68K and H8/300H processors and running authentic firmware ROMs as audio plugins (FST, VST3, AU, CLAP, LV2).
