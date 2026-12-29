@@ -138,6 +138,8 @@ namespace emu88Lib
 		              std::vector<synthLib::SMidiEvent>&) override;
 
 	private:
+		friend struct HardwareDeviceTestAccess;
+
 		enum class PanelCommandType : uint8_t { Buttons, Encoder, Mv30Panel };
 		struct PanelCommand
 		{

@@ -21,6 +21,20 @@
 namespace emu88Lib
 {
 	// Tests consume the same gate-array register path as the SH2 firmware ISR.
+	struct HardwareDeviceTestAccess final
+	{
+		static void setSc8850Board(HardwareDevice& _device, std::unique_ptr<Sc8850> _board)
+		{
+			_device.m_model = DeviceModel::Sc8850;
+			_device.m_sc8850 = std::move(_board);
+		}
+		static Sc8850& sc8850(HardwareDevice& _device) { return *_device.m_sc8850; }
+		static void readMidiOut(HardwareDevice& _device, std::vector<SMidiEvent>& _output)
+		{
+			_device.readMidiOutFromBoard(_output);
+		}
+	};
+
 	struct Sc8850TestAccess final
 	{
 		static uint8_t read(Sc8850& _board, const uint8_t _reg) { return _board.gateArrayRead(_reg); }
@@ -371,6 +385,73 @@ int main()
 		CHECK_EQ(outputs[0].size(), 0u);
 		CHECK_EQ(outputs[1].size(), 3u);
 		CHECK_EQ(outputs[1][0], 0x81u);
+	}
+
+	// HardwareDevice must keep two MIDI parsers independent all the way from the SCI byte streams
+	// to the public SMidiEvent port IDs. Running status and SysEx may both span audio blocks.
+	{
+		synthLib::DeviceCreateParams params;
+		params.customData = 0xffffffff; // Invalid model avoids ROM-loader access; the fixture injects a synthetic board.
+		HardwareDevice device(params);
+		auto board = std::make_unique<Sc8850>(std::vector<uint8_t>(Sc8850::CpuRomSize),
+			std::vector<uint8_t>(Sc8850::ProgramRomSize, 0xff),
+			std::vector<uint8_t>(Sc8850::DataRomSize, 0xff), std::vector<uint8_t>{}, std::vector<uint8_t>{}, false,
+			Sc8850::MidiTransport::Sci);
+		CHECK(board->isValid());
+		HardwareDeviceTestAccess::setSc8850Board(device, std::move(board));
+		CHECK(device.isValid());
+
+		const std::vector<uint8_t> sci0Block1{0x90, 60, 100, 61};
+		const std::vector<uint8_t> sci1Block1{0x91, 62, 80, 63};
+		Sc8850TestAccess::setSerialOutput(HardwareDeviceTestAccess::sc8850(device), 0, sci0Block1);
+		Sc8850TestAccess::setSerialOutput(HardwareDeviceTestAccess::sc8850(device), 1, sci1Block1);
+		std::vector<SMidiEvent> output;
+		HardwareDeviceTestAccess::readMidiOut(device, output);
+		CHECK_EQ(output.size(), 2u); // First note on each channel; second note has running status and is incomplete.
+		if(output.size() == 2)
+		{
+			CHECK_EQ(output[0].port, 1u); CHECK_EQ(output[0].a, 0x90u);
+			CHECK_EQ(output[0].b, 60u); CHECK_EQ(output[0].c, 100u);
+			CHECK_EQ(output[1].port, 0u); CHECK_EQ(output[1].a, 0x91u);
+			CHECK_EQ(output[1].b, 62u); CHECK_EQ(output[1].c, 80u);
+		}
+
+		const std::vector<uint8_t> sci0Block2{101, 0xf0, 0x7e, 0x7f};
+		const std::vector<uint8_t> sci1Block2{81, 0xf0, 0x41, 0x10, 0x42};
+		Sc8850TestAccess::setSerialOutput(HardwareDeviceTestAccess::sc8850(device), 0, sci0Block2);
+		Sc8850TestAccess::setSerialOutput(HardwareDeviceTestAccess::sc8850(device), 1, sci1Block2);
+		output.clear();
+		HardwareDeviceTestAccess::readMidiOut(device, output);
+		CHECK_EQ(output.size(), 2u); // Running-status note completion stays on its own port.
+		if(output.size() == 2)
+		{
+			CHECK_EQ(output[0].port, 1u); CHECK_EQ(output[0].a, 0x90u);
+			CHECK_EQ(output[0].b, 61u); CHECK_EQ(output[0].c, 101u);
+			CHECK_EQ(output[1].port, 0u); CHECK_EQ(output[1].a, 0x91u);
+			CHECK_EQ(output[1].b, 63u); CHECK_EQ(output[1].c, 81u);
+		}
+
+		const std::vector<uint8_t> sci0Block3{0x09, 0x01, 0xf7};
+		const std::vector<uint8_t> sci1Block3{0x12, 0x40, 0x00, 0x7f, 0x00, 0x41, 0xf7};
+		Sc8850TestAccess::setSerialOutput(HardwareDeviceTestAccess::sc8850(device), 0, sci0Block3);
+		Sc8850TestAccess::setSerialOutput(HardwareDeviceTestAccess::sc8850(device), 1, sci1Block3);
+		output.clear();
+		HardwareDeviceTestAccess::readMidiOut(device, output);
+		CHECK_EQ(output.size(), 2u); // Each parser completes its own SysEx, begun in the prior block.
+		if(output.size() == 2)
+		{
+			CHECK_EQ(output[0].port, 1u); CHECK_EQ(output[0].sysex.size(), 6u);
+			CHECK_EQ(output[0].sysex[0], 0xf0u); CHECK_EQ(output[0].sysex[1], 0x7eu);
+			CHECK_EQ(output[0].sysex[2], 0x7fu); CHECK_EQ(output[0].sysex[3], 0x09u);
+			CHECK_EQ(output[0].sysex[4], 0x01u); CHECK_EQ(output[0].sysex[5], 0xf7u);
+			CHECK_EQ(output[1].port, 0u); CHECK_EQ(output[1].sysex.size(), 11u);
+			CHECK_EQ(output[1].sysex[0], 0xf0u); CHECK_EQ(output[1].sysex[1], 0x41u);
+			CHECK_EQ(output[1].sysex[2], 0x10u); CHECK_EQ(output[1].sysex[3], 0x42u);
+			CHECK_EQ(output[1].sysex[10], 0xf7u);
+		}
+		output.clear();
+		HardwareDeviceTestAccess::readMidiOut(device, output);
+		CHECK(output.empty()); // No parser replays data after its byte stream has been drained.
 	}
 
 	namespace fs = baseLib::filesystem;
