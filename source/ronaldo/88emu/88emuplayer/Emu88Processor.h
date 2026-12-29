@@ -91,6 +91,10 @@ namespace emu88Player
 		void setPortMidiEnabled(bool _enabled);
 		emu88Lib::DeviceModel deviceModel() const { return m_deviceModel; }
 		bool setDeviceModel(emu88Lib::DeviceModel _model);
+		// COMPUTER switch mode: DIN MIDI is applied by restarting the emulated SC-8850.
+		bool sc8850DinMidi() const { return m_sc8850DinMidi; }
+		bool setSc8850DinMidi(bool _enabled);
+		uint8_t midiGroupCount() const { return midiPortCount(); }
 		bool restartDevice();
 		bool isPoweredOn() const { return m_device != nullptr; }
 		bool setPower(bool enabled, uint64_t heldButtons = 0);
@@ -233,6 +237,7 @@ namespace emu88Player
 		// The style card image m_styleCard is one card of, see styleCardIndex().
 		std::vector<uint8_t> m_styleCardImage;
 		emu88Lib::DeviceModel m_deviceModel = emu88Lib::DeviceModel::Sc88Pro;
+		bool m_sc8850DinMidi = false;
 		std::atomic<bool> m_reverseOutputChannels{false};
 		std::atomic<float> m_outputGain{kUnityOutputGain};
 		std::atomic<bool> m_limiterEnabled{true};
