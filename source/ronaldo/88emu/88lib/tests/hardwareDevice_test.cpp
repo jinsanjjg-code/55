@@ -312,17 +312,19 @@ int main()
 		board.gateArray().write(0x11, 1); // Enable encoder IRQ source.
 		const auto valuePush = static_cast<uint32_t>(Sc8850Button::ValuePush);
 		board.setButton(valuePush, true);
-		board.turnEncoder(1);
+		board.turnEncoder(2);
+		board.setButton(valuePush, false); // All three events arrive before the firmware acknowledges the first IRQ.
+		board.turnEncoder(-3);
 
 		using GateArray = hwLib::Tc160g22af;
 		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceKey);
 		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterKeyData), 0x87u); // ENCSW pressed.
 		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceEncoder);
-		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterEncoderDelta), 1u);
-
-		board.setButton(valuePush, false);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterEncoderDelta), 2u);
 		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceKey);
 		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterKeyData), 0x07u); // ENCSW released.
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterIrqSource), GateArray::IrqSourceEncoder);
+		CHECK_EQ(Sc8850TestAccess::read(board, GateArray::RegisterEncoderDelta), 0xfdu); // -3 in two's complement.
 	}
 
 	// DIN mode is selected before the SH-2's first reset so firmware samples the MIDI ADC strap.

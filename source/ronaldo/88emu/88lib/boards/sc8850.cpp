@@ -222,8 +222,9 @@ namespace emu88Lib
 		m_gateQueuedSources = 0;
 		m_panelButtons = 0;
 		m_panelEventCursor = 0;
-		m_panelEvents.clear();
-		m_encoderEvents.clear();
+		m_panelInputRead = 0;
+		m_panelInputWrite = 0;
+		m_panelInputCount = 0;
 		m_usb.reset();
 		m_midiOut[0].clear();
 		m_midiOut[1].clear();
@@ -379,20 +380,20 @@ namespace emu88Lib
 	{
 		m_gateIrqPending = false;
 		m_gateArray.setIrqLevel(false);
-		if(!m_panelEvents.empty())
+		// Key and encoder inputs share one FIFO: their arrival order is observable to the
+		// firmware, especially for VALUE PUSH -> detent(s) -> VALUE release gestures.
+		while(m_panelInputCount)
 		{
-			m_gateArray.write(hwLib::Tc160g22af::RegisterKeyData, m_panelEvents.front());
-			m_panelEvents.pop_front();
-			queueGateIrq(hwLib::Tc160g22af::IrqSourceKey);
-			return;
-		}
-		if(!m_encoderEvents.empty())
-		{
-			m_gateArray.write(hwLib::Tc160g22af::RegisterEncoderDelta,
-			                 static_cast<uint8_t>(m_encoderEvents.front()));
-			m_encoderEvents.pop_front();
-			queueGateIrq(hwLib::Tc160g22af::IrqSourceEncoder);
-			return;
+			const auto event = m_panelInputEvents[m_panelInputRead];
+			m_panelInputRead = (m_panelInputRead + 1) % kPanelInputEventCapacity;
+			--m_panelInputCount;
+			const auto keyEvent = event.type == PanelInputEventType::Key;
+			const auto source = keyEvent ? hwLib::Tc160g22af::IrqSourceKey
+			                             : hwLib::Tc160g22af::IrqSourceEncoder;
+			m_gateArray.write(keyEvent ? hwLib::Tc160g22af::RegisterKeyData
+			                           : hwLib::Tc160g22af::RegisterEncoderDelta, event.value);
+			if(queueGateIrq(source))
+				return;
 		}
 		if(m_gateQueuedSources)
 		{
@@ -404,31 +405,41 @@ namespace emu88Lib
 		}
 	}
 
+	void Sc8850::queuePanelInputEvent(const PanelInputEventType _type, const uint8_t _value)
+	{
+		const auto keyEvent = _type == PanelInputEventType::Key;
+		const auto source = keyEvent ? hwLib::Tc160g22af::IrqSourceKey
+		                             : hwLib::Tc160g22af::IrqSourceEncoder;
+		if(!m_gateArray.read(static_cast<uint8_t>(0x10 + source)))
+			return;
+		if(m_gateIrqPending)
+		{
+			if(m_panelInputCount < kPanelInputEventCapacity)
+			{
+				m_panelInputEvents[m_panelInputWrite] = {_type, _value};
+				m_panelInputWrite = (m_panelInputWrite + 1) % kPanelInputEventCapacity;
+				++m_panelInputCount;
+			}
+			return;
+		}
+		m_gateArray.write(keyEvent ? hwLib::Tc160g22af::RegisterKeyData
+		                           : hwLib::Tc160g22af::RegisterEncoderDelta, _value);
+		queueGateIrq(source);
+	}
+
 	void Sc8850::queuePanelEvent(const uint32_t _switchIndex, const bool _pressed)
 	{
-		if(!m_gateArray.read(0x10)) return;
 		const auto [ss, pd] = g_panelPositions[_switchIndex];
 		const bool directInput = pd == 7;
 		const uint8_t packet = static_cast<uint8_t>((_pressed == directInput ? 0x80 : 0x00) | (ss << 3) | pd);
-		if(m_gateIrqPending)
-		{
-			if(m_panelEvents.size() < 32) m_panelEvents.push_back(packet);
-			return;
-		}
-		m_gateArray.write(hwLib::Tc160g22af::RegisterKeyData, packet);
-		queueGateIrq(hwLib::Tc160g22af::IrqSourceKey);
+		queuePanelInputEvent(PanelInputEventType::Key, packet);
 	}
 
 	void Sc8850::turnEncoder(const int8_t _delta)
 	{
-		if(!_delta || !m_gateArray.read(0x11)) return;
-		if(m_gateIrqPending)
-		{
-			if(m_encoderEvents.size() < 32) m_encoderEvents.push_back(_delta);
+		if(!_delta)
 			return;
-		}
-		m_gateArray.write(hwLib::Tc160g22af::RegisterEncoderDelta, static_cast<uint8_t>(_delta));
-		queueGateIrq(hwLib::Tc160g22af::IrqSourceEncoder);
+		queuePanelInputEvent(PanelInputEventType::Encoder, static_cast<uint8_t>(_delta));
 	}
 
 	uint8_t Sc8850::leds() const
