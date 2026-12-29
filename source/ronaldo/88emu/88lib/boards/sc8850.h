@@ -102,7 +102,8 @@ namespace emu88Lib
 
 		Sc8850(std::vector<uint8_t> _cpuRom, std::vector<uint8_t> _programRom,
 			   std::vector<uint8_t> _dataRom, const std::vector<uint8_t>& _waveRom0 = {},
-			   const std::vector<uint8_t>& _waveRom1 = {}, bool _factoryReset = true);
+			   const std::vector<uint8_t>& _waveRom1 = {}, bool _factoryReset = true,
+			   MidiTransport _midiTransport = MidiTransport::Usb);
 		~Sc8850();
 
 		Sc8850(const Sc8850&) = delete;
@@ -137,7 +138,7 @@ namespace emu88Lib
 		size_t midiInBacklog() const { return m_usb.inputBacklog(); }
 		void sciMidiIn(uint8_t _port, uint8_t _value);
 		void readMidiOut(std::vector<synthLib::SMidiEvent>& _output);
-		void readPhysicalMidiOut(std::vector<uint8_t>& _output);
+		void readPhysicalMidiOut(std::array<std::vector<uint8_t>, 2>& _outputs);
 
 		uint64_t cycles() const { return m_machine.now(); }
 
