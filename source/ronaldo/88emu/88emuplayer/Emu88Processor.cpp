@@ -661,14 +661,15 @@ namespace emu88Player
 		// input first, otherwise clearing/writing the output would destroy the source signal.
 		// If a host exceeds the preallocated scratch capacity, keep the synth running safely
 		// and omit external input for that oversized block rather than allocating in real time.
-		if(inputBuffer.getNumChannels() >= 2 &&
-		   inputBuffer.getNumSamples() <= m_stereoInputScratch.getNumSamples())
+		if(inputBuffer.getNumSamples() <= m_stereoInputScratch.getNumSamples())
 		{
 			const auto samples = inputBuffer.getNumSamples();
-			m_stereoInputScratch.copyFrom(0, 0, inputBuffer, 0, 0, samples);
-			m_stereoInputScratch.copyFrom(1, 0, inputBuffer, 1, 0, samples);
-			inputs[0] = m_stereoInputScratch.getReadPointer(0);
-			inputs[1] = m_stereoInputScratch.getReadPointer(1);
+			const auto channels = std::min(2, inputBuffer.getNumChannels());
+			for(int channel = 0; channel < channels; ++channel)
+			{
+				m_stereoInputScratch.copyFrom(channel, 0, inputBuffer, channel, 0, samples);
+				inputs[static_cast<size_t>(channel)] = m_stereoInputScratch.getReadPointer(channel);
+			}
 		}
 		outputBuffer.clear();
 		if(!m_engine || !m_device || !m_device->isValid())
