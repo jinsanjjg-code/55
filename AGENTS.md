@@ -2,6 +2,8 @@
 
 These instructions apply to every AI coding agent working in this repository. Read this file before making changes. Also read `CLAUDE.md` for project architecture, implementation conventions, and subsystem-specific guidance when relevant.
 
+For any work in `source/ronaldo/88emu/**`, also read [`doc/88emu/AI-DEVELOPMENT-GUIDE.md`](doc/88emu/AI-DEVELOPMENT-GUIDE.md) before editing code. It contains the hardware evidence hierarchy, SC-8850/SC-88Pro control and audio architecture, current implementation status, regression-test requirements, and explicitly unverified hardware gaps. Keep it updated in the same change as 88emu behavior changes.
+
 ## Non-negotiable development environment
 
 1. **GitHub is the source of truth.** Treat this GitHub repository and its branches, commits, pull requests, and Actions runs as the canonical development workspace. Keep implementation changes in the repository; do not rely on uncommitted files or undocumented state on a user's computer.
