@@ -208,7 +208,8 @@ namespace emu88Player
 
 	private:
 		synthLib::DeviceCreateParams createDeviceParams(emu88Lib::DeviceModel _model) const;
-		bool replaceDevice(emu88Lib::DeviceModel _model, bool _persistModel, uint64_t heldButtons = 0);
+		bool replaceDevice(emu88Lib::DeviceModel _model, bool _persistModel, uint64_t heldButtons = 0,
+		                   bool _runFactoryReset = true);
 		uint8_t midiPortCount() const;
 		void sendSystemExclusive(const std::vector<uint8_t>& _bytes);
 		// Every message for the board goes through here, under the callback lock, so that the part state sees it.
