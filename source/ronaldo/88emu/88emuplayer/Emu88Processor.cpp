@@ -888,7 +888,7 @@ namespace emu88Player
 			{
 				juce::MidiBuffer block;
 				block.addEvent(message, static_cast<int>(packet.sampleOffset));
-				const auto now = static_cast<double>(juce::Time::getMillisecondCounter());
+				const auto now = juce::Time::getMillisecondCounterHiRes();
 				const auto startAt = std::max(packet.blockStartMilliseconds, now + 1.0);
 				const std::lock_guard<std::mutex> lock(m_sc8850DinMidiOutputsMutex);
 				if(packet.port < m_sc8850DinMidiOutputs.size())
@@ -978,7 +978,7 @@ namespace emu88Player
 		std::vector<synthLib::SMidiEvent> midiOut;
 		m_engine->getMidiOut(midiOut);
 		const bool separateDinOutputs = m_separateSc8850DinMidiOutputs.load(std::memory_order_acquire);
-		const auto blockStartMilliseconds = static_cast<double>(juce::Time::getMillisecondCounter()) + 5.0;
+		const auto blockStartMilliseconds = juce::Time::getMillisecondCounterHiRes() + 5.0;
 		const auto blockSampleRate = std::max(1.0, getSampleRate());
 		for(auto& event : midiOut)
 		{
