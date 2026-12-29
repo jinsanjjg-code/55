@@ -716,7 +716,7 @@ namespace emu88Lib
 		}
 	}
 
-	void HardwareDevice::processAudio(const synthLib::TAudioInputs&,
+	void HardwareDevice::processAudio(const synthLib::TAudioInputs& _inputs,
 	                                  const synthLib::TAudioOutputs& _outputs,
 	                                  const size_t _samples)
 	{
@@ -747,6 +747,16 @@ namespace emu88Lib
 					m_midiOut[j].offset = static_cast<uint32_t>(i);
 			}
 			writeOutputSample(_outputs, i);
+
+			// The SC-88Pro's rear AUDIO INPUT jacks are an external line path mixed into
+			// the module output. Keep it outside the synth DAC/output-circuit emulation:
+			// the input-level potentiometer curve and any input-specific processing are
+			// not yet modelled, so the current baseline is a unity-gain stereo pass-through.
+			if(m_model == DeviceModel::Sc88Pro)
+			{
+				if(_inputs[0] && _outputs[0]) _outputs[0][i] += _inputs[0][i];
+				if(_inputs[1] && _outputs[1]) _outputs[1][i] += _inputs[1][i];
+			}
 		}
 		m_midiIn.erase(m_midiIn.begin(), m_midiIn.begin() + static_cast<ptrdiff_t>(next));
 		for(auto& event : m_midiIn) event.offset -= static_cast<uint32_t>(_samples);
