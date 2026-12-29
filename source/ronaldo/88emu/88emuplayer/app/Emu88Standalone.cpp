@@ -414,13 +414,16 @@ namespace emu88Player
                 options.has("sample-rate") || options.has("buffer-size") || options.has("output-channels");
             config->setValue("audioSetup", &requestedAudio);
             // The processor has an optional stereo input bus for the SC-88Pro AUDIO INPUT jacks.
-            // Keep the input count available even when the selected setup stores no input device;
-            // the user can select/disable the input in Audio settings.
+            // A saved endpoint is restored with its explicit channel mask. Older JUCE setups may
+            // have a device name but no mask; migrate those to the first two input channels.
             const bool hasExplicitInput =
                 requestedAudio.getStringAttribute("audioInputDeviceName").isNotEmpty() ||
                 requestedAudio.getStringAttribute("audioDeviceName").isNotEmpty();
-            const auto error = holder->deviceManager.initialise(hasExplicitInput ? 2 : 0, 2,
-                                                                &requestedAudio, !audioOverrides);
+            if (hasExplicitInput && !requestedAudio.hasAttribute("audioDeviceInChans"))
+                requestedAudio.setAttribute("audioDeviceInChans", "11");
+            // Keep JUCE's default-device fallback output-only. If a saved input endpoint is
+            // missing, never replace it silently with the computer's default microphone.
+            const auto error = holder->deviceManager.initialise(0, 2, &requestedAudio, !audioOverrides);
             if (error.isNotEmpty())
                 throw std::runtime_error("Cannot open requested audio setup: " + error.toStdString());
             if (auto* device = holder->deviceManager.getCurrentAudioDevice())
