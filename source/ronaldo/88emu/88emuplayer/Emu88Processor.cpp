@@ -17,6 +17,7 @@ namespace emu88Player
 	namespace
 	{
 		constexpr auto g_deviceModelKey = "deviceModel";
+		constexpr auto g_sc8850DinMidiKey = "sc8850DinMidi";
 		constexpr auto g_outputGainKey = "outputGain";
 		constexpr auto g_factoryResetOnLoadKey = "factoryResetOnLoad";
 		constexpr auto g_fastBootKey = "fastBoot";
@@ -73,6 +74,7 @@ namespace emu88Player
 			static_cast<int>(emu88Lib::DeviceModel::Sc88Pro));
 		if(configuredModel >= 0 && emu88Lib::isDeviceModelValue(static_cast<uint32_t>(configuredModel)))
 			m_deviceModel = static_cast<emu88Lib::DeviceModel>(configuredModel);
+		m_sc8850DinMidi = m_config->getBoolValue(g_sc8850DinMidiKey, false);
 
 		// A board is only selectable once every ROM the registry lists for it is
 		// present. If the configured one is not, start on the first that is
@@ -243,6 +245,7 @@ namespace emu88Player
 		emu88Lib::BootOptions boot;
 		boot.factoryReset = m_config->getBoolValue(g_factoryResetOnLoadKey, boot.factoryReset);
 		boot.fastBoot = m_config->getBoolValue(g_fastBootKey, boot.fastBoot);
+		boot.sc8850DinMidi = m_sc8850DinMidi;
 		return boot;
 	}
 
@@ -461,10 +464,36 @@ namespace emu88Player
 		m_laActivity.setEnabled(_enabled);
 	}
 
+	bool Processor::setSc8850DinMidi(const bool _enabled)
+	{
+		if(m_deviceModel != emu88Lib::DeviceModel::Sc8850)
+			return false;
+		if(m_sc8850DinMidi == _enabled)
+			return true;
+
+		const auto previous = m_sc8850DinMidi;
+		m_sc8850DinMidi = _enabled;
+		m_config->setValue(g_sc8850DinMidiKey, _enabled);
+		m_config->saveIfNeeded();
+
+		// The rear COMPUTER switch is sampled at power-on. Reboot a valid running board
+		// so the new ADC strap is observed before firmware starts; save the preference
+		// even when the ROM set is unavailable and the board is currently off.
+		if(isPoweredOn() && hasValidRom() && !restartDevice())
+		{
+			m_sc8850DinMidi = previous;
+			m_config->setValue(g_sc8850DinMidiKey, previous);
+			m_config->saveIfNeeded();
+			return false;
+		}
+		return true;
+	}
+
 	uint8_t Processor::midiPortCount() const
 	{
-		// One logical port per part group: two on the SC-88/VL/Pro, four on the
-		// SC-8850 (USB cables A-D), one on the SC-55mk2.
+		// DIN mode exposes only the two physical A/B input groups. USB mode exposes all four.
+		if(m_deviceModel == emu88Lib::DeviceModel::Sc8850 && m_sc8850DinMidi)
+			return 2;
 		return std::max<uint8_t>(1, emu88Lib::getDeviceProfile(m_deviceModel).groupCount);
 	}
 
