@@ -74,7 +74,7 @@ juce_add_plugin(88emuplayer
 	COPY_PLUGIN_AFTER_BUILD FALSE
 	PLUGIN_MANUFACTURER_CODE TusP
 	PLUGIN_CODE TscH
-	FORMATS Standalone
+	FORMATS Standalone VST3
 	PRODUCT_NAME "88emuPlayer"
 	PRODUCTS_FOLDER "${TUS_BIN_DIR}/plugins/$<CONFIG>"
 	BUNDLE_ID "com.theusualsuspects.SC88Hardware"
@@ -119,9 +119,20 @@ endif()
 if(TARGET PluginFormat_Standalone)
 	add_dependencies(PluginFormat_Standalone 88emuplayer_Standalone)
 endif()
+if(TARGET PluginFormat_VST3 AND TARGET 88emuplayer_VST3)
+	add_dependencies(PluginFormat_VST3 88emuplayer_VST3)
+endif()
 # The standalone player needs its own install rule and CPack component. No macOS setup script: the
 # README explains how to allow the quarantined app and CLI in System Settings.
 set(playerProductName "88emuPlayer")
+if(TARGET 88emuplayer_VST3)
+	# Keep the VST3 bundle in its own install component, separate from the standalone application.
+	get_target_property(vst3OutputFolder 88emuplayer_VST3 ARCHIVE_OUTPUT_DIRECTORY)
+	install(DIRECTORY ${vst3OutputFolder}/${playerProductName}.vst3
+		DESTINATION .
+		COMPONENT ${playerProductName}-VST3
+		FILES_MATCHING PATTERN "*.vst3" PATTERN "*.json")
+endif()
 if(APPLE)
 	install(TARGETS 88emuplayer_Standalone DESTINATION . COMPONENT ${playerProductName}-Standalone)
 elseif(MSVC)

@@ -18,7 +18,7 @@ The goal is a high-fidelity emulation of the original Roland SC-8850 and SC-88Pr
 5. **Separate evidence from emulation policy.** A convenient host/UI behavior is not automatically the original hardware behavior. Label each approximation in code and this guide.
 6. **Do not commit copyrighted ROM images.** ROMs belong in the user's configured ROM directory or private Library, never in Git. Tests should use synthetic data or small hand-built test programs, not redistributed ROM dumps. Record hashes/manifest references when needed, not ROM bytes.
 7. **GitHub is the canonical workspace.** Follow the root AGENTS.md and CLAUDE.md: work on a feature branch, build/test with GitHub Actions hosted runners, preserve cache reuse, and report the real run and artifact status. The user's PC is for final hands-on validation, not the build server.
-8. **Keep both product formats in view.** 88emu is intended to produce the Windows x64 standalone application and VST3 plugin. Do not report one as delivered when only the other was built or packaged. Inspect the current workflow and target list before claiming either product.
+8. **Keep both product formats in view.** 88emu builds and packages a Windows x64 standalone application and VST3 plugin as separate artifacts. Do not report one as delivered when only the other was built or packaged; require a successful build and upload step for each.
 9. **Do not claim full hardware accuracy from a compile.** A successful compile, a unit test, and a runtime comparison with an actual unit are three different levels of evidence.
 
 ## 2. Evidence hierarchy and confidence labels
@@ -244,7 +244,7 @@ cmake --build build --config Release --target hardwareDevice_test --parallel 4
 ctest --test-dir build -C Release -R "^hardwareDevice$" --output-on-failure
 ```
 
-The dedicated workflow must configure with `-DBUILD_TESTING=ON`, build `hardwareDevice_test`, and run the CTest case. Do not use a successful standalone compile as a substitute for the regression test.
+The dedicated workflow must configure with `-DBUILD_TESTING=ON`, build `88emuplayer_Standalone`, `88emuplayer_VST3`, `88EmuCli`, and `hardwareDevice_test`, run the focused CTest case, then stage and upload separate standalone and VST3 ZIP artifacts. Do not use a successful standalone compile as a substitute for the VST3 build or regression test.
 
 ### Manual / physical verification checklist
 

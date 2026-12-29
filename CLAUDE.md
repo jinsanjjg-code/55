@@ -19,7 +19,7 @@ The project emphasises **accuracy of emulation over shortcuts** — the goal is 
 
 The GitHub Actions workflows are the source of truth:
 
-- `.github/workflows/88emu-windows-x64.yml`: focused Windows x64 build of 88emu standalone, CLI, and the `hardwareDevice_test` regression executable; runs the focused CTest and packages the Windows x64 standalone artifact.
+- `.github/workflows/88emu-windows-x64.yml`: focused Windows x64 build of 88emu standalone, VST3, CLI, and `hardwareDevice_test`; runs the focused CTest and uploads separate standalone and VST3 ZIP artifacts.
 - `.github/workflows/cmake.yml`: general Windows x64 CMake validation with the default and Ninja generators.
 - `.github/workflows/nightly.yml` and `.github/workflows/release.yml`: Windows x64 only.
 
@@ -31,7 +31,7 @@ Run these on the GitHub-hosted Windows x64 runner (normally through the dedicate
 
 ```powershell
 cmake --preset github-Windows -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-cmake --build build --config Release --target 88emuplayer_Standalone 88EmuCli hardwareDevice_test --parallel 4
+cmake --build build --config Release --target 88emuplayer_Standalone 88emuplayer_VST3 88EmuCli hardwareDevice_test --parallel 4
 ctest --test-dir build -C Release -R "^hardwareDevice$" --output-on-failure
 ```
 
