@@ -1,8 +1,8 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <functional>
 #include <utility>
 #include <vector>
@@ -220,7 +220,8 @@ namespace emu88Lib
 		uint8_t panelEvent();
 		enum class PanelInputEventType : uint8_t { Key, Encoder };
 		struct PanelInputEvent { PanelInputEventType type = PanelInputEventType::Key; uint8_t value = 0; };
-		static constexpr size_t kPanelInputEventCapacity = 64; // 32 key + 32 encoder events, matching the former per-source bounds.
+		static constexpr std::size_t kPanelInputEventCapacity = 64;
+		static constexpr std::size_t kPanelInputEventsPerSourceCapacity = 32;
 		void queuePanelInputEvent(PanelInputEventType _type, uint8_t _value);
 		void queuePanelEvent(uint32_t _switchIndex, bool _pressed);
 		void armGateTimer(unsigned _timer);
@@ -276,9 +277,11 @@ namespace emu88Lib
 		uint32_t m_panelButtons = 0;
 		uint8_t m_panelEventCursor = 0;
 		std::array<PanelInputEvent, kPanelInputEventCapacity> m_panelInputEvents{};
-		size_t m_panelInputRead = 0;
-		size_t m_panelInputWrite = 0;
-		size_t m_panelInputCount = 0;
+		std::size_t m_panelInputRead = 0;
+		std::size_t m_panelInputWrite = 0;
+		std::size_t m_panelInputCount = 0;
+		std::size_t m_panelInputKeyCount = 0;
+		std::size_t m_panelInputEncoderCount = 0;
 		Sc8850SubMcu m_usb;
 		std::array<std::vector<uint8_t>, 2> m_midiOut;
 		MidiTransport m_midiTransport = MidiTransport::Usb;

@@ -313,7 +313,7 @@ int main()
 		const auto valuePush = static_cast<uint32_t>(Sc8850Button::ValuePush);
 		board.setButton(valuePush, true);
 		board.turnEncoder(2);
-		board.setButton(valuePush, false); // All three events arrive before the firmware acknowledges the first IRQ.
+		board.setButton(valuePush, false); // All four events arrive before the firmware acknowledges the first IRQ.
 		board.turnEncoder(-3);
 
 		using GateArray = hwLib::Tc160g22af;

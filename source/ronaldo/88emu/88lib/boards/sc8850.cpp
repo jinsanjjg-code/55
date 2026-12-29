@@ -225,6 +225,8 @@ namespace emu88Lib
 		m_panelInputRead = 0;
 		m_panelInputWrite = 0;
 		m_panelInputCount = 0;
+		m_panelInputKeyCount = 0;
+		m_panelInputEncoderCount = 0;
 		m_usb.reset();
 		m_midiOut[0].clear();
 		m_midiOut[1].clear();
@@ -390,6 +392,10 @@ namespace emu88Lib
 			const auto keyEvent = event.type == PanelInputEventType::Key;
 			const auto source = keyEvent ? hwLib::Tc160g22af::IrqSourceKey
 			                             : hwLib::Tc160g22af::IrqSourceEncoder;
+			if(keyEvent)
+				--m_panelInputKeyCount;
+			else
+				--m_panelInputEncoderCount;
 			m_gateArray.write(keyEvent ? hwLib::Tc160g22af::RegisterKeyData
 			                           : hwLib::Tc160g22af::RegisterEncoderDelta, event.value);
 			if(queueGateIrq(source))
@@ -414,11 +420,14 @@ namespace emu88Lib
 			return;
 		if(m_gateIrqPending)
 		{
-			if(m_panelInputCount < kPanelInputEventCapacity)
+			auto& sourceCount = keyEvent ? m_panelInputKeyCount : m_panelInputEncoderCount;
+			if(m_panelInputCount < kPanelInputEventCapacity &&
+			   sourceCount < kPanelInputEventsPerSourceCapacity)
 			{
 				m_panelInputEvents[m_panelInputWrite] = {_type, _value};
 				m_panelInputWrite = (m_panelInputWrite + 1) % kPanelInputEventCapacity;
 				++m_panelInputCount;
+				++sourceCount;
 			}
 			return;
 		}
