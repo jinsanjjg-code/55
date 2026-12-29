@@ -29,7 +29,7 @@ namespace emu88Lib
 			_device.m_sc8850 = std::move(_board);
 		}
 		static Sc8850& sc8850(HardwareDevice& _device) { return *_device.m_sc8850; }
-		static void readMidiOut(HardwareDevice& _device, std::vector<SMidiEvent>& _output)
+		static void readMidiOut(HardwareDevice& _device, std::vector<synthLib::SMidiEvent>& _output)
 		{
 			_device.readMidiOutFromBoard(_output);
 		}
