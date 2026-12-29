@@ -48,6 +48,7 @@ Keep links to the original documentation close to the engineering notes:
 
 - [Roland SC-88Pro Owner's Manual (official Roland PDF)](https://static.roland.com/assets/media/pdf/SC-88PRO_OM.pdf)
 - [Roland SC-8850 Owner's Manual (official Roland PDF)](https://static.roland.com/assets/media/pdf/SC-8850_OM.pdf)
+- [JUCE AudioProcessor reference](https://docs.juce.com/develop/classjuce_1_1AudioProcessor.html) — see `processBlock()` and `getBusBuffer()` for channel aliasing and bus views.
 - [SC-8850 Service Notes (PDF mirror)](https://www.synfo.nl/servicemanuals/Roland/ROLAND_SC-8850_SERVICE_NOTES.pdf)
 
 The SC-8850 Service Notes link is a third-party mirror, not a Roland-hosted URL. Prefer an original service document or a verified scan when one is available. Check the document revision/page before relying on it.
@@ -144,14 +145,16 @@ The current baseline now implements:
 2. `HardwareDevice::processAudio()` receives the host input array. For SC-88Pro only, input channel 0 is added to output channel 0 and input channel 1 to output channel 1 after the synth's output chain.
 3. `Processor` declares an optional stereo `Audio Input` bus, disabled by default. The main output remains stereo.
 4. `isBusesLayoutSupported()` accepts either a disabled input bus or a stereo input bus; it continues to reject other input/output layouts.
-5. `Processor::processBlock()` obtains input and output views with JUCE's `getBusBuffer()`. Clear/process/gain/limiter/record/reverse operations must use the output bus view, not clear the whole combined process buffer before reading the input view.
-6. The input path is a unity-gain dry feed-through. It is deliberately outside the emulated synth DAC/output circuit, because the SC-88Pro external input is a separate line-input path.
+5. `Processor::processBlock()` obtains input and output views with JUCE's `getBusBuffer()`. JUCE may alias matching stereo input/output channels in the process-block buffer; copy the input into the preallocated `m_stereoInputScratch` **before** clearing or writing the output view. The scratch is allocated in `prepareToPlay()` (at least 65,536 samples per channel); an even larger unexpected host block safely omits external input for that block instead of allocating in the audio callback.
+6. Clear/process/gain/limiter/record/reverse operations must use the output bus view, not clear the combined process buffer before reading/preserving input.
+7. The input path is a unity-gain dry feed-through. It is deliberately outside the emulated synth DAC/output circuit, because the SC-88Pro external input is a separate line-input path.
 
 **Known limitations of this baseline:**
 
 - The real input-volume potentiometer range/taper/calibration has not been measured or modelled.
 - Input-specific effects/routing behavior has not been proved to match the real unit; do not claim that the current path is effect-processed.
 - The optional JUCE input bus is disabled by default. A host or standalone audio setup must enable stereo input before audio reaches it. Verify that the standalone audio-settings UI exposes/enables this bus on Windows; the compile test alone does not prove it.
+- The callback scratch buffer is at least 65,536 samples per channel. If a host supplies a larger block than the preallocated scratch, the synth continues but external input is omitted for that block to avoid real-time allocation.
 - Verify input/output latency, clipping/headroom, mono-input behavior, and whether the real module mixes its input before/after any internal circuitry against the manual and a physical unit.
 - The current automated test proves the host/device stereo channel contract and unity dry mix, not analog gain calibration.
 
