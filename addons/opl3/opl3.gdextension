@@ -1,10 +1,10 @@
 [configuration]
 entry_symbol = "opl3_library_init"
-compatibility_minimum = "4.4"
+compatibility_minimum = "4.8"
 reloadable = false
-# The editor UI does not need the runtime audio extension. Avoid loading native OPL3 code
-# while the editor scans/opens the project; editor-launched game runs still load it.
-exclude_tags = PackedStringArray("editor_hint")
+# Only load the runtime audio extension when a game is running inside the editor,
+# or from an exported project. The editor UI itself has neither feature tag.
+include_tags = PackedStringArray("editor_runtime", "template")
 
 [libraries]
 # Godot editor builds include debug features; godot-cpp template_debug is editor-compatible.
