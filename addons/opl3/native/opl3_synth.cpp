@@ -2,6 +2,7 @@
 #include <gdextension_interface.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <memory>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/godot.hpp>
@@ -23,8 +24,14 @@ constexpr Instrument kInstruments[]={
 };
 constexpr int kInstrumentCount=static_cast<int>(sizeof(kInstruments)/sizeof(kInstruments[0]));
 }
-OPL3Synth::OPL3Synth():chip_(std::make_unique<opl3_chip>()){}
-OPL3Synth::~OPL3Synth()=default;
+OPL3Synth::OPL3Synth():chip_(std::make_unique<opl3_chip>()) {
+    std::fprintf(stderr, "OPL3EXT: OPL3Synth constructor\\n");
+    std::fflush(stderr);
+}
+OPL3Synth::~OPL3Synth() {
+    std::fprintf(stderr, "OPL3EXT: OPL3Synth destructor\\n");
+    std::fflush(stderr);
+}
 void OPL3Synth::_bind_methods(){
     ClassDB::bind_method(D_METHOD("initialize","sample_rate"),&OPL3Synth::initialize,DEFVAL(44100));
     ClassDB::bind_method(D_METHOD("reset"),&OPL3Synth::reset);
@@ -98,12 +105,29 @@ bool OPL3Synth::is_initialized()const{return initialized_;}
 
 using namespace godot;
 
-void initialize_opl3_module(ModuleInitializationLevel level){if(level==MODULE_INITIALIZATION_LEVEL_SCENE)godot::ClassDB::register_class<godot::OPL3Synth>();}
-void uninitialize_opl3_module(ModuleInitializationLevel){}
+void initialize_opl3_module(ModuleInitializationLevel level) {
+    std::fprintf(stderr, "OPL3EXT: module initialize level=%d\\n", static_cast<int>(level));
+    std::fflush(stderr);
+    if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+        godot::ClassDB::register_class<godot::OPL3Synth>();
+        std::fprintf(stderr, "OPL3EXT: OPL3Synth class registered\\n");
+        std::fflush(stderr);
+    }
+}
+void uninitialize_opl3_module(ModuleInitializationLevel level) {
+    std::fprintf(stderr, "OPL3EXT: module uninitialize level=%d\\n", static_cast<int>(level));
+    std::fflush(stderr);
+}
 extern "C" {
 GDExtensionBool GDE_EXPORT opl3_library_init(GDExtensionInterfaceGetProcAddress get_proc_address,GDExtensionClassLibraryPtr library,GDExtensionInitialization *initialization){
+    std::fprintf(stderr, "OPL3EXT: library init entered\\n");
+    std::fflush(stderr);
     godot::GDExtensionBinding::InitObject obj(get_proc_address,library,initialization);
     obj.register_initializer(initialize_opl3_module);obj.register_terminator(uninitialize_opl3_module);
-    obj.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE);return obj.init();
+    obj.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE);
+    const GDExtensionBool result = obj.init();
+    std::fprintf(stderr, "OPL3EXT: library init returned %d\\n", static_cast<int>(result));
+    std::fflush(stderr);
+    return result;
 }
 }

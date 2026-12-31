@@ -73,7 +73,6 @@ jobs:
           path: |
             .ci/godot-cpp
             .ci/opl3-build
-            addons/opl3/bin
           key: godot-cpp-4.4-opl3-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
           restore-keys: |
             godot-cpp-4.4-opl3-windows-x64-
@@ -102,22 +101,8 @@ jobs:
           path: |
             .ci/godot-cpp
             .ci/opl3-build
-            addons/opl3/bin
           key: godot-cpp-4.4-opl3-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
 
-
-      - name: Import project and validate scripts
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $logPath = Join-Path $env:RUNNER_TEMP "godot-import-validation.log"
-          & $env:GODOT_EXE --headless --editor --path . --quit *> $logPath
-          $exitCode = $LASTEXITCODE
-          $logText = Get-Content -Path $logPath -Raw
-          Get-Content -Path $logPath
-          if ($exitCode -ne 0 -or $logText -match "(?im)SCRIPT ERROR:|Parse Error:|ERROR:") {
-            throw "Godot script import reported errors (exit code $exitCode)."
-          }
 
       - name: Verify three independent OPL3 chips generate stereo PCM
         shell: pwsh
@@ -133,6 +118,19 @@ jobs:
           }
           if ($logText -notmatch "OPL3 SMOKE TEST PASSED") {
             throw "The OPL3 smoke test did not report its success marker."
+          }
+
+      - name: Import project and validate scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $logPath = Join-Path $env:RUNNER_TEMP "godot-import-validation.log"
+          & $env:GODOT_EXE --headless --editor --path . --quit *> $logPath
+          $exitCode = $LASTEXITCODE
+          $logText = Get-Content -Path $logPath -Raw
+          Get-Content -Path $logPath
+          if ($exitCode -ne 0 -or $logText -match "(?im)SCRIPT ERROR:|Parse Error:|ERROR:") {
+            throw "Godot script import reported errors (exit code $exitCode)."
           }
 
       - name: Run headless scene smoke test
