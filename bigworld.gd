@@ -172,7 +172,9 @@ func _chunk(key: Vector2i) -> void:
 	add_child(root)
 	chunks[key] = root
 	var o = Vector2(key) * CHUNK - Vector2(32, 32)
-	var step = 2 if maxi(absi(key.x), absi(key.y)) <= 1 else 4
+	var lod_distance = maxi(absi(key.x), absi(key.y))
+	# High detail near the player, then progressively cheaper terrain LODs.
+	var step = 1 if lod_distance <= 1 else (2 if lod_distance <= 2 else 4)
 	var n = CHUNK / step
 	var v = []
 	for ix in n + 1:
@@ -180,18 +182,30 @@ func _chunk(key: Vector2i) -> void:
 			var x = o.x + ix * step
 			var z = o.y + iz * step
 			v.append(Vector3(x, height(x, z), z))
+	# Shared grid normals smooth the ground while retaining deterministic biome colors.
+	var normals: Array[Vector3] = []
+	for vertex in v:
+		var normal = Vector3(
+			height(vertex.x - 0.5, vertex.z) - height(vertex.x + 0.5, vertex.z),
+			1.0,
+			height(vertex.x, vertex.z - 0.5) - height(vertex.x, vertex.z + 0.5)
+		).normalized()
+		normals.append(normal)
 	var st = Poly.begin()
 	for ix in n:
 		for iz in n:
-			var a = v[ix * (n + 1) + iz]
-			var b = v[(ix + 1) * (n + 1) + iz]
-			var c = v[(ix + 1) * (n + 1) + iz + 1]
-			var d = v[ix * (n + 1) + iz + 1]
-			for t in [[a, b, c], [a, c, d]]:
-				var mid: Vector3 = (t[0] + t[1] + t[2]) / 3.0
-				var nor: Vector3 = (t[2] - t[0]).cross(t[1] - t[0]).normalized()
-				var col = _ground_color(mid, absf(nor.y)).darkened(fposmod(mid.x * 0.37 + mid.z * 0.73, 1.0) * 0.1)
-				Poly.tri(st, t[0], t[1], t[2], col, mid + Vector3.DOWN)
+			var a = ix * (n + 1) + iz
+			var b = (ix + 1) * (n + 1) + iz
+			var c = (ix + 1) * (n + 1) + iz + 1
+			var d = ix * (n + 1) + iz + 1
+			for indices in [[a, b, c], [a, c, d]]:
+				var mid: Vector3 = (v[indices[0]] + v[indices[1]] + v[indices[2]]) / 3.0
+				var average_normal = (normals[indices[0]] + normals[indices[1]] + normals[indices[2]]) / 3.0
+				var col = _ground_color(mid, absf(average_normal.y)).darkened(fposmod(mid.x * 0.37 + mid.z * 0.73, 1.0) * 0.1)
+				for vertex_index in indices:
+					st.set_color(col)
+					st.set_normal(normals[vertex_index])
+					st.add_vertex(v[vertex_index])
 	var ground = Poly.node(st, root)
 	var body = StaticBody3D.new()
 	var ground_material = PhysicsMaterial.new()
@@ -232,15 +246,15 @@ func _decorate(root: Node3D, body: StaticBody3D, key: Vector2i, o: Vector2) -> v
 				Poly.ball(st, p, r.randf_range(0.6, 2.0), Color("77746e"))
 		elif b > 0.15 or i % 18 == 0:
 			var k = r.randf_range(0.8, 1.6)
-			Poly.frustum(st, p, 0.3 * k, 0.2 * k, 1.5 * k, 5, Color("6e4a2b"))
+			Poly.frustum(st, p, 0.3 * k, 0.2 * k, 1.5 * k, 12, Color("6e4a2b"))
 			for j in 2:
-				Poly.frustum(st, p + Vector3(0, (1.2 + j) * k, 0), (1.6 - j * 0.5) * k, 0.0, 1.8 * k, 6, Color("2f7a3d").lightened(j * 0.08))
+				Poly.frustum(st, p + Vector3(0, (1.2 + j) * k, 0), (1.6 - j * 0.5) * k, 0.0, 1.8 * k, 12, Color("2f7a3d").lightened(j * 0.08))
 			_shape(body, trunk, p + Vector3(0, 1.5, 0))
 		else:
 			for j in (6 if b < -0.25 else 1):
 				var q = p + Vector3(r.randf_range(-2, 2), 0, r.randf_range(-2, 2))
 				q.y = height(q.x, q.z)
-				Poly.frustum(st, q, 0.08, 0.0, 0.45, 3, Color("4f9140"))
+				Poly.frustum(st, q, 0.08, 0.0, 0.45, 8, Color("4f9140"))
 				if b < -0.25:
 					Poly.box(st, q + Vector3(0, 0.45, 0), Vector3.ONE * 0.16, Color.from_hsv(r.randf(), 0.65, 1.0))
 	Poly.node(st, root)
@@ -439,10 +453,10 @@ func _settlement_npc(root: Node3D, site_pos: Vector2, local_pos: Vector2, npc_na
 	body.safe_margin = 0.025
 	var collision = CollisionShape3D.new()
 	var capsule = CapsuleShape3D.new()
-	capsule.radius = 0.31
-	capsule.height = 1.65
+	capsule.radius = 0.29
+	capsule.height = 1.82
 	collision.shape = capsule
-	collision.position.y = 0.83
+	collision.position.y = 0.91
 	body.add_child(collision)
 	root.add_child(body)
 	var model = Person.new()
@@ -453,7 +467,7 @@ func _settlement_npc(root: Node3D, site_pos: Vector2, local_pos: Vector2, npc_na
 	tag.font = _font()
 	tag.font_size = 44
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position.y = 2.2
+	tag.position.y = 2.12
 	tag.outline_size = 9
 	model.add_child(tag)
 	var record = {

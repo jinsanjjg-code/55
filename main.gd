@@ -141,8 +141,8 @@ func _player() -> void:
 	add_child(player)
 	player_collider = CollisionShape3D.new()
 	var cap = CapsuleShape3D.new()
-	cap.radius = 0.4
-	cap.height = 1.8
+	cap.radius = 0.29
+	cap.height = 1.82
 	player_collider.shape = cap
 	player_collider.position.y = 0.9
 	player.add_child(player_collider)
@@ -178,8 +178,8 @@ func _villagers() -> void:
 		body.floor_stop_on_slope = false
 		var collision = CollisionShape3D.new()
 		var capsule = CapsuleShape3D.new()
-		capsule.radius = 0.32 if i != 4 else 0.24
-		capsule.height = 1.7 if i != 4 else 1.2
+		capsule.radius = 0.29 if i != 4 else 0.23
+		capsule.height = 1.82 if i != 4 else 1.42
 		collision.shape = capsule
 		collision.position.y = capsule.height * 0.5
 		body.add_child(collision)
@@ -188,7 +188,7 @@ func _villagers() -> void:
 		body.add_child(model)
 		model.setup(Color.from_hsv(i / 6.0, 0.55, 0.75), Color.from_hsv(0.08, 0.4, 0.35), Color.from_hsv(0.07, 0.6, 0.15 + i * 0.1))
 		if i == 4:
-			model.scale = Vector3.ONE * 0.7
+			model.scale = Vector3.ONE * 0.78
 		var tag = Label3D.new()
 		tag.text = data[i][0]
 		tag.font = _font()

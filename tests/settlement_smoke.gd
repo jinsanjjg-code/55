@@ -11,6 +11,12 @@ func _require(condition: bool, message: String) -> bool:
 	quit(1)
 	return false
 
+func _count_meshes(node: Node) -> int:
+	var count = 1 if node is MeshInstance3D else 0
+	for child in node.get_children():
+		count += _count_meshes(child)
+	return count
+
 func _find_npc(world: Node, npc_name: String) -> Dictionary:
 	var residents: Array = world.get("npcs")
 	for npc in residents:
@@ -50,6 +56,18 @@ func _run() -> void:
 	root.add_child(world)
 	await process_frame
 
+	# Player uses a smooth, near-real human body with articulated limbs.
+	var hero: Node3D = world.get("hero")
+	if not _require(hero != null, "player humanoid model is missing"):
+		return
+	if not _require(is_equal_approx(float(hero.get_meta("human_height", 0.0)), 1.82), "player height is not human scale"):
+		return
+	if not _require(_count_meshes(hero) >= 32, "player humanoid mesh is missing high-detail body parts"):
+		return
+	var hero_limbs: Array = hero.get("limbs")
+	if not _require(hero_limbs.size() == 4, "player humanoid articulation is incomplete"):
+		return
+
 	# The main scene creates the starting village itself. Force-load the distant
 	# royal city and harbor through the same generator used by world streaming.
 	world.call("_generate_settlement", {
@@ -71,6 +89,14 @@ func _run() -> void:
 		return
 	var settlements: Dictionary = world.get("generated_settlements")
 	if not _require(settlements.has(0) and settlements.has(1) and settlements.has(2), "one or more settlements are missing"):
+		return
+	var villager = _find_npc(world, "촌장 미라")
+	if not _require(not villager.is_empty(), "starting village human NPC is missing"):
+		return
+	var villager_model: Node3D = villager.get("model")
+	if not _require(_count_meshes(villager_model) >= 32, "settlement NPC did not use the high-detail human model"):
+		return
+	if not _require(is_equal_approx(float(villager_model.get_meta("human_height", 0.0)), 1.82), "settlement NPC is not adult human scale"):
 		return
 	if not _require(world.get("harbor_water") != null, "harbor water plane was not created"):
 		return
@@ -116,7 +142,7 @@ func _run() -> void:
 	if not _require(int(save.get_value("progress", "gold", -1)) == int(world.get("gold")), "saved gold does not match runtime gold"):
 		return
 
-	print("SETTLEMENT_SMOKE_PASS: city, villages, 40+ NPCs, shops, 4 quests, harbor buoyancy and save data")
+	print("SETTLEMENT_SMOKE_PASS: high-detail 7.5-head humanoids, city, villages, 40+ NPCs, shops, 4 quests, harbor buoyancy and save data")
 	world.queue_free()
 	await process_frame
 	quit(0)

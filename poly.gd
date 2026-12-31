@@ -55,11 +55,35 @@ static func frustum(st: SurfaceTool, p: Vector3, r0: float, r1: float, h: float,
 		tri(st, p, p + a * r0, p + b * r0, col, mid)
 		tri(st, top, top + a * r1, top + b * r1, col, mid)
 
+static func _smooth_sphere_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, center: Vector3, col: Color) -> void:
+	var face_normal = (b - a).cross(c - a)
+	if face_normal.length_squared() < 0.0000001:
+		return
+	if face_normal.dot((a + b + c) / 3.0 - center) < 0.0:
+		var swap = b
+		b = c
+		c = swap
+	for vertex in [a, b, c]:
+		st.set_color(col)
+		st.set_normal((vertex - center).normalized())
+		st.add_vertex(vertex)
+
 static func ball(st: SurfaceTool, p: Vector3, r: float, col: Color) -> void:
-	for k in 4:
-		var a0 = -PI / 2 + PI * k / 4.0
-		var a1 = -PI / 2 + PI * (k + 1) / 4.0
-		frustum(st, p + Vector3(0, sin(a0) * r, 0), cos(a0) * r, cos(a1) * r, (sin(a1) - sin(a0)) * r, 8, col)
+	# Smooth high-resolution sphere with interpolated normals instead of low-sided cones.
+	const LATITUDE := 8
+	const LONGITUDE := 16
+	for y in LATITUDE:
+		var phi0 = -PI / 2.0 + PI * y / LATITUDE
+		var phi1 = -PI / 2.0 + PI * (y + 1) / LATITUDE
+		for x in LONGITUDE:
+			var theta0 = TAU * x / LONGITUDE
+			var theta1 = TAU * (x + 1) / LONGITUDE
+			var a = p + Vector3(cos(phi0) * cos(theta0), sin(phi0), cos(phi0) * sin(theta0)) * r
+			var b = p + Vector3(cos(phi0) * cos(theta1), sin(phi0), cos(phi0) * sin(theta1)) * r
+			var c = p + Vector3(cos(phi1) * cos(theta1), sin(phi1), cos(phi1) * sin(theta1)) * r
+			var d = p + Vector3(cos(phi1) * cos(theta0), sin(phi1), cos(phi1) * sin(theta0)) * r
+			_smooth_sphere_tri(st, a, b, c, p, col)
+			_smooth_sphere_tri(st, a, c, d, p, col)
 
 static func node(st: SurfaceTool, parent: Node, pos := Vector3.ZERO) -> MeshInstance3D:
 	var m = MeshInstance3D.new()

@@ -38,12 +38,17 @@ func _sky() -> void:
 	sky_mat.shader = load("res://sky.gdshader")
 	var sky = Sky.new()
 	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	# Forward+ image quality: contact shadows and ambient occlusion.
+	env.ssao_enabled = true
+	env.ssao_radius = 1.35
+	env.ssao_intensity = 1.25
+	env.ssao_power = 1.2
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.4
 	var we = WorldEnvironment.new()
@@ -52,6 +57,10 @@ func _sky() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-40, 35, 0)
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 180.0
+	sun.shadow_bias = 0.035
+	sun.shadow_normal_bias = 1.2
 	add_child(sun)
 
 func _nature() -> void:
