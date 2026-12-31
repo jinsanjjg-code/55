@@ -2,6 +2,9 @@
 entry_symbol = "opl3_library_init"
 compatibility_minimum = "4.4"
 reloadable = false
+# The editor UI does not need the runtime audio extension. Avoid loading native OPL3 code
+# while the editor scans/opens the project; editor-launched game runs still load it.
+exclude_tags = PackedStringArray("editor_hint")
 
 [libraries]
 # Godot's editor and release export use the same template_release ABI.
