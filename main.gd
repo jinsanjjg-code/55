@@ -718,6 +718,8 @@ func _physics_process(delta: float) -> void:
 		var model: Node3D = n.model
 		var to: Vector3 = n.target - body.global_position
 		var stop = active_vehicle == null and body.global_position.distance_to(player.global_position) < 2.6
+		# The imported MODELO_ZE source is an unrigged A-pose; keep it still while
+		# retaining the same CharacterBody collision and all E-key interactions.
 		var static_visual = bool(n.get("static_visual", false))
 		var moving = not static_visual and to.length() > 0.2 and not stop and active_vehicle == null
 		if moving:
