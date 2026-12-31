@@ -89,7 +89,7 @@ func _physics_process(delta: float) -> void:
 	var to_player := player_target.global_position - global_position
 	to_player.y = 0.0
 	var desired := Vector3.ZERO
-	if to_player.length() < 6.0 and to_player.length() > 1.25:
+	if to_player.length() < 6.0 and to_player.length() > 0.8:
 		desired = to_player.normalized() * 0.48
 	else:
 		wander_timer -= delta

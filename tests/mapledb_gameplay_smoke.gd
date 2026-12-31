@@ -62,6 +62,8 @@ func _run() -> void:
 	if int(world.get("player_hp")) != 90 or int(world.get("red_potion_count")) != 0:
 		_fail("Red Potion does not restore the collected 50 HP")
 
+	var player: CharacterBody3D = world.get("player")
+	player.global_position = snail.global_position + Vector3(0.0, 0.0, 2.0)
 	world.call("_attack_nearest_mapledb_snail")
 	if int(snail.get("hp")) != 4:
 		_fail("player attack did not damage the Snail")
