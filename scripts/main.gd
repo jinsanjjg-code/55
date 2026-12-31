@@ -2,12 +2,16 @@ extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const WORLD_EFFECTS_SCRIPT = preload("res://scripts/world_effects.gd")
+const AUDIO_MANAGER_SCRIPT = preload("res://scripts/audio_manager.gd")
 
 var _dialog_label: Label
 var _dialog_timer := 0.0
+var _audio_manager: Node
+var _quit_dialog: ConfirmationDialog
 
 
 func _ready() -> void:
+    _build_audio_manager()
     _build_environment()
     _build_ground()
     _build_roads()
@@ -35,10 +39,23 @@ func _build_world_effects() -> void:
     add_child(effects)
 
 
+func _build_audio_manager() -> void:
+    _audio_manager = AUDIO_MANAGER_SCRIPT.new()
+    _audio_manager.name = "AudioManager"
+    add_child(_audio_manager)
+
+
+func play_sfx(effect_name: String) -> void:
+    if _audio_manager:
+        _audio_manager.call("play_effect", effect_name)
+
+
 func show_dialog(speaker: String, message: String) -> void:
     if _dialog_label:
         _dialog_label.text = speaker + ": " + message
         _dialog_timer = 8.0
+        if _audio_manager:
+            _audio_manager.call("play_effect", "talk")
 
 
 func _material(tint: Color, roughness: float = 0.92) -> StandardMaterial3D:
@@ -432,3 +449,114 @@ func _build_hud() -> void:
     crosshair.add_theme_color_override("font_color", Color(1, 1, 1, 0.72))
     crosshair.add_theme_font_size_override("font_size", 22)
     root.add_child(crosshair)
+    _build_audio_controls(root)
+    _build_quit_button(root)
+
+
+
+func _build_audio_controls(root: Control) -> void:
+    var panel := PanelContainer.new()
+    panel.name = "AudioOptions"
+    panel.position = Vector2(22.0, 86.0)
+    panel.custom_minimum_size = Vector2(270.0, 0.0)
+    root.add_child(panel)
+
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 3)
+    panel.add_child(column)
+
+    var heading := Label.new()
+    heading.text = "오디오 설정  /  AUDIO"
+    heading.add_theme_font_size_override("font_size", 14)
+    column.add_child(heading)
+
+    var master_value := 0.80
+    var bgm_value := 0.55
+    var sfx_value := 0.80
+    if _audio_manager:
+        master_value = float(_audio_manager.get("master_volume"))
+        bgm_value = float(_audio_manager.get("bgm_volume"))
+        sfx_value = float(_audio_manager.get("sfx_volume"))
+
+    _add_volume_row(column, "전체", master_value, Callable(self, "_on_master_volume_changed"))
+    _add_volume_row(column, "BGM", bgm_value, Callable(self, "_on_bgm_volume_changed"))
+    _add_volume_row(column, "효과음", sfx_value, Callable(self, "_on_sfx_volume_changed"))
+
+
+func _add_volume_row(parent: VBoxContainer, caption: String, initial_value: float, callback: Callable) -> void:
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", 6)
+    parent.add_child(row)
+
+    var label := Label.new()
+    label.text = caption
+    label.custom_minimum_size = Vector2(47.0, 0.0)
+    label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    row.add_child(label)
+
+    var slider := HSlider.new()
+    slider.min_value = 0.0
+    slider.max_value = 100.0
+    slider.step = 1.0
+    slider.value = clampf(initial_value * 100.0, 0.0, 100.0)
+    slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    slider.custom_minimum_size = Vector2(130.0, 18.0)
+    row.add_child(slider)
+
+    var percent := Label.new()
+    percent.text = "%d%%" % int(round(slider.value))
+    percent.custom_minimum_size = Vector2(36.0, 0.0)
+    percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    percent.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    row.add_child(percent)
+
+    slider.value_changed.connect(func(value: float) -> void:
+        percent.text = "%d%%" % int(round(value))
+        callback.call(value / 100.0)
+    )
+
+
+func _on_master_volume_changed(value: float) -> void:
+    if _audio_manager:
+        _audio_manager.call("set_master_volume", value)
+
+
+func _on_bgm_volume_changed(value: float) -> void:
+    if _audio_manager:
+        _audio_manager.call("set_bgm_volume", value)
+
+
+func _on_sfx_volume_changed(value: float) -> void:
+    if _audio_manager:
+        _audio_manager.call("set_sfx_volume", value)
+
+
+func _build_quit_button(root: Control) -> void:
+    _quit_dialog = ConfirmationDialog.new()
+    _quit_dialog.title = "게임 종료"
+    _quit_dialog.dialog_text = "Pinebrook을 종료하시겠습니까?"
+    _quit_dialog.confirmed.connect(_quit_game)
+    root.add_child(_quit_dialog)
+
+    var button := Button.new()
+    button.name = "QuitButton"
+    button.text = "게임 종료"
+    button.anchor_left = 1.0
+    button.anchor_right = 1.0
+    button.anchor_top = 0.0
+    button.anchor_bottom = 0.0
+    button.offset_left = -116.0
+    button.offset_right = -18.0
+    button.offset_top = 138.0
+    button.offset_bottom = 178.0
+    button.pressed.connect(_on_quit_button_pressed)
+    root.add_child(button)
+
+
+func _on_quit_button_pressed() -> void:
+    if _quit_dialog:
+        _quit_dialog.popup_centered()
+
+
+func _quit_game() -> void:
+    get_tree().quit()

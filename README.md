@@ -11,6 +11,19 @@ The starting area is **Pinebrook**, a fully polygonal low-poly village with:
 - A third-person polygon hero and four individually named villagers with dialogue.
 - Market stall, well, benches, sign, lampposts, trees, rocks and garden scenery.
 
+## OPL3 audio system
+
+The game includes three independent Nuked-OPL3 1.8 YMF262 emulation instances:
+- **SFX A:** percussive walking steps and a layered jump cue.
+- **SFX B:** an FM chime when a villager dialogue message appears.
+- **BGM:** an original looping village theme generated in real time with melody, arpeggio, and bass voices.
+
+The C++ GDExtension wraps the full Nuked-OPL3 register-level core. It exposes direct and buffered register writes, the 18-channel chip state, and stereo PCM generation. The in-game sequencer uses melodic two-operator voices; the underlying emulator retains the complete YMF262 synthesis core.
+
+Use the **전체**, **BGM**, and **효과음** sliders in the upper-left to adjust volume independently. Values are saved to user settings and restored next launch. Use **게임 종료** in the upper-right to close the game after confirmation.
+
+Nuked-OPL3 by Nuke.YKT is included under LGPL-2.1-or-later. Its source and license are in addons/opl3/native/vendor/. The emulator is built as a separate Windows x64 GDExtension DLL.
+
 ## Selectable weather
 
 Use the weather selector in the upper-right corner to switch between:
@@ -40,7 +53,7 @@ The river surface is an animated spatial shader. Rain, snow, mist, and spray are
 
 The project builds **Windows x64 only** using the GitHub-hosted `windows-latest` runner. CI fails on script/runtime errors in the import log or a 120-frame headless scene launch before export; successful packaging alone is not treated as proof that the main scene loaded.
 
-Every push to `main` starts `.github/workflows/windows-build.yml`. The workflow downloads the official Godot 4.8 stable console build and Windows export templates, caches both in `.ci/godot`, validates/imports the project, runs a headless scene smoke test, exports the Windows executable, and uploads the output as the `PolygonVillageRPG-Windows-x64` workflow artifact.
+Every push to `main` starts `.github/workflows/windows-build.yml`. The workflow downloads the official Godot 4.8 stable console build and Windows export templates, caches both in `.ci/godot`, caches pinned godot-cpp and the native OPL3 CMake build in `.ci`, builds the Nuked-OPL3 GDExtension, validates/imports the project, verifies three independent OPL3 PCM streams, runs a headless scene smoke test, exports the Windows executable, and uploads the output as the `PolygonVillageRPG-Windows-x64` workflow artifact.
 
 To build locally with Godot 4.8 stable:
 
@@ -59,6 +72,15 @@ scripts/
   main.gd
   player.gd
   world_effects.gd
+  audio_manager.gd
+  opl3_smoke_test.gd
+addons/opl3/
+  opl3.gdextension
+  native/
+    CMakeLists.txt
+    opl3_synth.cpp
+    opl3_synth.h
+    vendor/ (Nuked-OPL3 source and LGPL license)
 shaders/
   river_water.gdshader
 export_presets.cfg

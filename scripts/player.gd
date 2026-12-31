@@ -8,6 +8,7 @@ const MOUSE_SENSITIVITY := 0.0027
 var _camera_pivot: Node3D
 var _camera_pitch := -0.24
 var _talk_cooldown := 0.0
+var _footstep_timer := 0.0
 
 
 func _ready() -> void:
@@ -154,7 +155,17 @@ func _physics_process(delta: float) -> void:
         velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
     elif Input.is_action_just_pressed("jump"):
         velocity.y = JUMP_VELOCITY
+        _play_sound("jump")
     move_and_slide()
+
+    if is_on_floor() and input_vector.length() > 0.1:
+        _footstep_timer -= delta
+        if _footstep_timer <= 0.0:
+            _play_sound("footstep")
+            _footstep_timer = 0.38 if Input.is_action_pressed("run") else 0.56
+    else:
+        _footstep_timer = minf(_footstep_timer, 0.12)
+
     if Input.is_action_just_pressed("interact") and _talk_cooldown <= 0.0:
         _try_talk()
 
@@ -178,3 +189,10 @@ func _try_talk() -> void:
         if scene and scene.has_method("show_dialog"):
             scene.show_dialog("Pinebrook", "Move closer to a villager to speak.")
             _talk_cooldown = 1.0
+
+
+
+func _play_sound(effect_name: String) -> void:
+    var scene := get_tree().current_scene
+    if scene and scene.has_method("play_sfx"):
+        scene.call("play_sfx", effect_name)

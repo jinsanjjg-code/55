@@ -67,6 +67,32 @@ jobs:
           Write-Host "Using Godot: $($godot.FullName)"
           Write-Host "Windows x64 export template: $templateMarker"
 
+      - name: Cache godot-cpp and native OPL3 build
+        uses: actions/cache@v4
+        with:
+          path: |
+            .ci/godot-cpp
+            .ci/opl3-build
+          key: godot-cpp-4.4-opl3-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
+          restore-keys: |
+            godot-cpp-4.4-opl3-windows-x64-
+
+      - name: Build Nuked OPL3 Windows x64 GDExtension
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cmake -S addons/opl3/native -B .ci/opl3-build -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=template_release "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/godot-cpp"
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure for the OPL3 GDExtension failed." }
+          cmake --build .ci/opl3-build --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "Building the OPL3 GDExtension failed." }
+          $extensionDll = "addons/opl3/bin/opl3_gdextension.dll"
+          if (-not (Test-Path $extensionDll)) {
+            Get-ChildItem "addons/opl3/bin" -Force -ErrorAction SilentlyContinue
+            throw "The OPL3 GDExtension DLL was not generated at $extensionDll."
+          }
+          Get-Item $extensionDll | Select-Object Name, Length
+
+
       - name: Import project and validate scripts
         shell: pwsh
         run: |
@@ -80,7 +106,23 @@ jobs:
             throw "Godot script import reported errors (exit code $exitCode)."
           }
 
-      - name: Run headless scene smoke test
+      - name: Run headless scene smoke test      - name: Verify three independent OPL3 chips generate stereo PCM
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $logPath = Join-Path $env:RUNNER_TEMP "opl3-smoke-test.log"
+          & $env:GODOT_EXE --headless --path . --script res://scripts/opl3_smoke_test.gd *> $logPath
+          $exitCode = $LASTEXITCODE
+          $logText = Get-Content -Path $logPath -Raw
+          Get-Content -Path $logPath
+          if ($exitCode -ne 0 -or $logText -match "(?im)SCRIPT ERROR:|Parse Error:|ERROR:|OPL3 SMOKE TEST FAILED") {
+            throw "The three-chip OPL3 audio smoke test failed (exit code $exitCode)."
+          }
+          if ($logText -notmatch "OPL3 SMOKE TEST PASSED") {
+            throw "The OPL3 smoke test did not report its success marker."
+          }
+
+
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
