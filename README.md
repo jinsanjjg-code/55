@@ -24,7 +24,7 @@ The game includes three independent Nuked-OPL3 1.8 YMF262 emulation instances:
 - **SFX B:** an FM chime when a villager dialogue message appears.
 - **BGM:** an original looping village theme generated in real time with melody, arpeggio, and bass voices.
 
-The C++ GDExtension wraps the full Nuked-OPL3 register-level core. It exposes direct and buffered register writes, the 18-channel chip state, and stereo PCM generation. Godot's editor and release exports use the same optimized `template_release` DLL, as supported by Godot's GDExtension model; debug game/editor builds use the `template_debug` DLL. This avoids a separate editor-only ABI build. The in-game sequencer uses melodic two-operator voices; the underlying emulator retains the complete YMF262 synthesis core.
+The C++ GDExtension wraps the full Nuked-OPL3 register-level core. It exposes direct and buffered register writes, the 18-channel chip state, and stereo PCM generation. Godot 4.8's `editor_hint` feature tag excludes the runtime audio extension while the editor UI scans and opens the project. When a game is launched from the editor (`editor_runtime`) or exported as a Windows x64 game, the extension loads normally: editor/debug runs use the `template_debug` DLL and exported release games use the `template_release` DLL. godot-cpp documents `editor` and `template_debug` as ABI-compatible. The in-game sequencer uses melodic two-operator voices; the underlying emulator retains the complete YMF262 synthesis core.
 
 Use the **전체**, **BGM**, and **효과음** sliders in the upper-left to adjust volume independently. Values are saved to user settings and restored next launch. Use **게임 종료** in the upper-right to close the game after confirmation.
 
