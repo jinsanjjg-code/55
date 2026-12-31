@@ -24,7 +24,7 @@ The game includes three independent Nuked-OPL3 1.8 YMF262 emulation instances:
 - **SFX B:** an FM chime when a villager dialogue message appears.
 - **BGM:** an original looping village theme generated in real time with melody, arpeggio, and bass voices.
 
-The C++ GDExtension wraps the full Nuked-OPL3 register-level core. It exposes direct and buffered register writes, the 18-channel chip state, and stereo PCM generation. The in-game sequencer uses melodic two-operator voices; the underlying emulator retains the complete YMF262 synthesis core.
+The C++ GDExtension wraps the full Nuked-OPL3 register-level core. It exposes direct and buffered register writes, the 18-channel chip state, and stereo PCM generation. Separate `template_debug` and `template_release` DLLs are selected by `.gdextension`: the editor/debug runtime uses the debug DLL, while exported Windows x64 games use the optimized release DLL. The in-game sequencer uses melodic two-operator voices; the underlying emulator retains the complete YMF262 synthesis core.
 
 Use the **전체**, **BGM**, and **효과음** sliders in the upper-left to adjust volume independently. Values are saved to user settings and restored next launch. Use **게임 종료** in the upper-right to close the game after confirmation.
 

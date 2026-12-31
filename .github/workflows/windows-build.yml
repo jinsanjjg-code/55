@@ -67,42 +67,65 @@ jobs:
           Write-Host "Using Godot: $($godot.FullName)"
           Write-Host "Windows x64 export template: $templateMarker"
 
-      - name: Restore godot-cpp and native OPL3 build cache
+      # Release and debug/template_debug are distinct godot-cpp ABIs. Keep separate build trees.
+      - name: Restore godot-cpp and OPL3 release build cache
         uses: actions/cache/restore@v4
         with:
           path: |
             .ci/godot-cpp
             .ci/opl3-build
-          key: godot-cpp-4.4-opl3-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+          key: godot-cpp-4.4-opl3-release-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
           restore-keys: |
             godot-cpp-4.4-opl3-windows-x64-
+            godot-cpp-4.4-opl3-release-windows-x64-
 
-      - name: Build Nuked OPL3 Windows x64 GDExtension
+      - name: Restore OPL3 debug build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci/opl3-build-debug
+          key: godot-cpp-4.4-opl3-debug-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+          restore-keys: |
+            godot-cpp-4.4-opl3-debug-windows-x64-
+
+      - name: Build Nuked OPL3 Windows x64 debug GDExtension
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          cmake -S addons/opl3/native -B .ci/opl3-build -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=template_release "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/godot-cpp"
-          if ($LASTEXITCODE -ne 0) { throw "CMake configure for the OPL3 GDExtension failed." }
-          cmake --build .ci/opl3-build --config Release --parallel 2
-          if ($LASTEXITCODE -ne 0) { throw "Building the OPL3 GDExtension failed." }
-          $extensionDll = "addons/opl3/bin/opl3_gdextension.dll"
-          if (-not (Test-Path $extensionDll)) {
-            Get-ChildItem "addons/opl3/bin" -Force -ErrorAction SilentlyContinue
-            throw "The OPL3 GDExtension DLL was not generated at $extensionDll."
-          }
-          Get-Item $extensionDll | Select-Object Name, Length
+          cmake -S addons/opl3/native -B .ci/opl3-build-debug -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=template_debug -DOPL3_VARIANT=debug "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/godot-cpp"
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure for the debug OPL3 GDExtension failed." }
+          cmake --build .ci/opl3-build-debug --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "Building the debug OPL3 GDExtension failed." }
+          $debugDll = "addons/opl3/bin/opl3_gdextension_debug.dll"
+          if (-not (Test-Path $debugDll)) { throw "Debug GDExtension DLL is missing: $debugDll" }
+          Get-Item $debugDll | Select-Object Name, Length
 
-      # Save intermediate C++ objects even if the extension compile fails.
-      # This preserves incremental progress for the next Windows runner retry.
-      - name: Save godot-cpp and native OPL3 build cache
+      - name: Build Nuked OPL3 Windows x64 release GDExtension
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cmake -S addons/opl3/native -B .ci/opl3-build -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=template_release -DOPL3_VARIANT=release "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/godot-cpp"
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure for the release OPL3 GDExtension failed." }
+          cmake --build .ci/opl3-build --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "Building the release OPL3 GDExtension failed." }
+          $releaseDll = "addons/opl3/bin/opl3_gdextension_release.dll"
+          if (-not (Test-Path $releaseDll)) { throw "Release GDExtension DLL is missing: $releaseDll" }
+          Get-Item $releaseDll | Select-Object Name, Length
+
+      - name: Save godot-cpp and OPL3 release build cache
         if: always()
         uses: actions/cache/save@v4
         with:
           path: |
             .ci/godot-cpp
             .ci/opl3-build
-          key: godot-cpp-4.4-opl3-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+          key: godot-cpp-4.4-opl3-release-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
 
+      - name: Save OPL3 debug build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ci/opl3-build-debug
+          key: godot-cpp-4.4-opl3-debug-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
 
       - name: Verify three independent OPL3 chips generate stereo PCM
         shell: pwsh
