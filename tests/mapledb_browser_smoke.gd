@@ -17,6 +17,13 @@ func _run() -> void:
 	if browser.get_category_keys() != expected:
 		_fail("catalogue categories are incomplete")
 		return
+	if browser.get_source_list_url("npc") != "https://mapledb.kr/npc.php" or browser.get_source_list_url("mob") != "https://mapledb.kr/mob.php":
+		_fail("Mapledb source index URLs are incorrect")
+		return
+	var source_records: Array = browser.extract_source_index_records('<a href="search.php?q=100100&amp;t=mob">달팽이</a>', "mob")
+	if source_records.size() != 1 or int(source_records[0].get("id", 0)) != 100100 or str(source_records[0].get("name", "")) != "달팽이":
+		_fail("Korean Mapledb index parsing failed")
+		return
 	if not browser.get_list_url("npc", 0, 500).contains("startAt=0&count=500"):
 		_fail("NPC list pagination URL is incorrect")
 		return

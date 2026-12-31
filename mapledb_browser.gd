@@ -20,6 +20,10 @@ var _loading := false
 var _list_request: HTTPRequest
 var _detail_request: HTTPRequest
 var _image_request: HTTPRequest
+var _source_detail_request: HTTPRequest
+var _source_index_pending := false
+var _source_detail_text := ""
+var _api_detail_text := ""
 var _category_select: OptionButton
 var _search_field: LineEdit
 var _results: ItemList
@@ -36,6 +40,7 @@ func _ready() -> void:
 	_list_request = _make_request("_on_list_completed")
 	_detail_request = _make_request("_on_detail_completed")
 	_image_request = _make_request("_on_image_completed")
+	_source_detail_request = _make_request("_on_source_detail_completed")
 
 func _make_request(callback: String) -> HTTPRequest:
 	var request := HTTPRequest.new()
@@ -154,6 +159,18 @@ func get_list_url(category: String, start_position: int = 0, count: int = PAGE_S
 			return "%s/map?startPosition=%d&count=%d" % [API_BASE, start_position, count]
 	return ""
 
+func get_source_list_url(category: String) -> String:
+	match category:
+		"npc":
+			return "https://mapledb.kr/npc.php"
+		"mob":
+			return "https://mapledb.kr/mob.php"
+		"item":
+			return "https://mapledb.kr/item.php"
+		"map":
+			return "https://mapledb.kr/map.php"
+	return "https://mapledb.kr/"
+
 func get_detail_url(category: String, entity_id: int) -> String:
 	if not CATEGORY_ORDER.has(category) or entity_id <= 0:
 		return ""
@@ -183,6 +200,8 @@ func _load_category(key: String) -> void:
 		_list_request.cancel_request()
 	_detail_request.cancel_request()
 	_image_request.cancel_request()
+	_source_detail_request.cancel_request()
+	_source_index_pending = false
 	_loading = false
 	_category = key
 	_selected_id = 0
@@ -197,7 +216,11 @@ func _load_category(key: String) -> void:
 		_status.text = "%s · 저장된 %d개 항목을 표시합니다. 원본 전체 목록 갱신 중..." % [CATEGORY_LABELS[key], _records.size()]
 	_loading = true
 	_records.clear()
-	_request_next_page()
+	_source_index_pending = true
+	var source_error := _list_request.request(get_source_list_url(_category))
+	if source_error != OK:
+		_source_index_pending = false
+		_request_next_page()
 
 func _request_next_page() -> void:
 	var url := get_list_url(_category, _offset, PAGE_SIZE)
@@ -213,9 +236,25 @@ func _request_next_page() -> void:
 func _on_list_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if not _loading:
 		return
+	if _source_index_pending:
+		_source_index_pending = false
+		if result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 300:
+			var source_records := extract_source_index_records(body.get_string_from_utf8(), _category)
+			if source_records.size() >= _minimum_index_size(_category):
+				_records = source_records
+				_loading = false
+				_save_cached_records(_category, _records)
+				_filter_records()
+				_status.text = "%s · Mapledb 한국어 인덱스 %d개 로드 완료" % [CATEGORY_LABELS[_category], _records.size()]
+				return
+		# If the site index is inaccessible, paginated GMS/62 data is the fallback.
+		_records.clear()
+		_offset = 0
+		_request_next_page()
+		return
 	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
 		_loading = false
-		_use_cached_or_sample("원본 서버 응답 실패")
+		_use_cached_or_sample("원본 사이트와 보조 API 응답 실패")
 		return
 
 	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
@@ -309,6 +348,8 @@ func _on_result_selected(index: int) -> void:
 	if _selected_id <= 0:
 		_detail.text = "이 항목에는 유효한 ID가 없습니다."
 		return
+	_source_detail_text = ""
+	_api_detail_text = ""
 	_detail.text = "%s 상세 데이터를 가져오는 중..." % str(_field(record, ["name"], "선택 항목"))
 	_preview.texture = null
 	var cached_image_path := "user://mapledb_images/%s_%d.png" % [_category, _selected_id]
@@ -318,6 +359,8 @@ func _on_result_selected(index: int) -> void:
 			_preview.texture = ImageTexture.create_from_image(cached_image)
 	_detail_request.cancel_request()
 	_image_request.cancel_request()
+	_source_detail_request.cancel_request()
+	_source_detail_request.request(get_source_url(_category, _selected_id))
 	var detail_error := _detail_request.request(get_detail_url(_category, _selected_id))
 	if detail_error != OK:
 		_detail.text = "상세 정보 요청을 시작하지 못했습니다."
@@ -327,15 +370,73 @@ func _on_result_selected(index: int) -> void:
 
 func _on_detail_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
-		_detail.text = "상세 정보를 받지 못했습니다. 원문 보기로 확인하세요."
+		_api_detail_text = "GMS/62 상세 API를 사용할 수 없습니다."
+		_refresh_detail_output()
 		return
 	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
-	var output := ""
+	_api_detail_text = ""
 	if parsed is Dictionary and _category == "npc":
-		output += "[자동 외형 분류] " + classify_npc(parsed) + "\n\n"
-	output += JSON.stringify(parsed, "\t")
+		_api_detail_text += "[자동 외형 분류] " + classify_npc(parsed) + "\n\n"
+	_api_detail_text += JSON.stringify(parsed, "\t")
+	_refresh_detail_output()
+
+func _on_source_detail_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
+		_source_detail_text = "Mapledb 한국어 상세 페이지를 불러오지 못했습니다."
+	else:
+		_source_detail_text = _html_to_text(body.get_string_from_utf8())
+	_refresh_detail_output()
+
+func _refresh_detail_output() -> void:
+	var output := ""
+	if not _source_detail_text.is_empty():
+		output += "=== Mapledb 원문 (한국어) ===\n" + _source_detail_text + "\n\n"
+	if not _api_detail_text.is_empty():
+		output += "=== 상세 능력치 / 연결 데이터 (GMS 62 API) ===\n" + _api_detail_text
 	_detail.text = output
 	_detail.scroll_to_line(0)
+
+func _html_to_text(html: String) -> String:
+	var clean := html
+	var script_regex := RegEx.new()
+	script_regex.compile("(?is)<(script|style)[^>]*>.*?</\\1>")
+	clean = script_regex.sub(clean, " ", true)
+	clean = clean.replace("</h1>", "\n").replace("</h2>", "\n").replace("</h3>", "\n")
+	clean = clean.replace("</p>", "\n").replace("</div>", "\n").replace("</li>", "\n")
+	clean = clean.replace("<br>", "\n").replace("<br/>", "\n").replace("<br />", "\n")
+	var tag_regex := RegEx.new()
+	tag_regex.compile("<[^>]*>")
+	clean = tag_regex.sub(clean, " ", true)
+	for pair in [["&nbsp;", " "], ["&amp;", "&"], ["&quot;", "\""], ["&#39;", "'"], ["&lt;", "<"], ["&gt;", ">"]]:
+		clean = clean.replace(pair[0], pair[1])
+	return clean.strip_edges()
+
+func extract_source_index_records(html: String, category: String) -> Array:
+	var records: Array = []
+	var normalized := html.replace("&amp;", "&")
+	var expression := RegEx.new()
+	var pattern := "(?is)<a[^>]*href\\s*=\\s*[\"'][^\"']*search\\.php\\?q=(\\d+)&t=" + category + "[^\"']*[\"'][^>]*>(.*?)</a>"
+	if expression.compile(pattern) != OK:
+		return records
+	for match_result in expression.search_all(normalized):
+		var entity_id := int(match_result.get_string(1))
+		var name := _html_to_text(match_result.get_string(2))
+		if entity_id <= 0 or name.is_empty():
+			continue
+		records.append({"id": entity_id, "name": name, "source_url": get_source_url(category, entity_id)})
+	return records
+
+func _minimum_index_size(category: String) -> int:
+	match category:
+		"npc":
+			return 700
+		"mob":
+			return 650
+		"item":
+			return 3200
+		"map":
+			return 800
+	return 1
 
 func _on_image_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
