@@ -67,7 +67,7 @@ jobs:
           Write-Host "Using Godot: $($godot.FullName)"
           Write-Host "Windows x64 export template: $templateMarker"
 
-      # The editor and release export share template_release; keep only the debug and release ABI build trees.
+      # The editor uses template_debug; exported Windows games use template_release. Keep distinct build trees.
       - name: Restore godot-cpp and OPL3 release build cache
         id: restore-opl3-release
         uses: actions/cache/restore@v4
@@ -169,7 +169,7 @@ jobs:
             .ci/opl3-build
           key: godot-cpp-4.4-opl3-release-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
 
-- name: Import project and validate scripts
+      - name: Import project and validate scripts
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -186,7 +186,7 @@ jobs:
           }
           Write-Host "GODOT EDITOR IMPORT PASSED: OPL3 extension remained unloaded outside game runtime."
 
-- name: Export Windows x64 executable
+      - name: Export Windows x64 executable
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
