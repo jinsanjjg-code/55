@@ -147,15 +147,17 @@ func _spawn_mapledb_snails() -> void:
 		return
 	var record: Dictionary = records[0]
 	# The collected record lists Henesys East Forest as a spawn map.
-	var offsets := [Vector2(43.0, 7.0), Vector2(49.0, 13.0), Vector2(46.0, -5.0)]
-	for offset in offsets:
-		var x := offset.x
-		var z := offset.y
-		var snail := MapleDBSnail.new()
-		snail.configure(self, player, record, Vector3(x, height(x, z) + 0.08, z))
-		snail.defeated.connect(_on_mapledb_snail_defeated)
-		add_child(snail)
-		mapledb_snails.append(snail)
+	_spawn_mapledb_snail(record, 43.0, 7.0)
+	_spawn_mapledb_snail(record, 49.0, 13.0)
+	_spawn_mapledb_snail(record, 46.0, -5.0)
+
+func _spawn_mapledb_snail(record: Dictionary, x: float, z: float) -> void:
+	var snail := MapleDBSnail.new()
+	var spawn_position := Vector3(x, height(x, z) + 0.08, z)
+	snail.configure(self, player, record, spawn_position)
+	snail.defeated.connect(_on_mapledb_snail_defeated)
+	add_child(snail)
+	mapledb_snails.append(snail)
 
 func _on_mapledb_snail_defeated(exp_reward: int, monster_id: int) -> void:
 	player_exp += exp_reward
