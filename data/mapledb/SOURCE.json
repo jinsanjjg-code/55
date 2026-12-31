@@ -1,0 +1,24 @@
+{
+  "source": "https://mapledb.kr/",
+  "source_name": "메이플랜드 데이터베이스",
+  "observed_on": "2026-12-31",
+  "observed_homepage_counts": {
+    "items": 3854,
+    "monsters": 731,
+    "maps": 1049,
+    "npcs": 800,
+    "quests": 778
+  },
+  "observed_list_page_counts": {
+    "items": 3956,
+    "monsters": 749
+  },
+  "notes": [
+    "The homepage and list page totals were inconsistent at observation time; they are preserved separately.",
+    "NPC, monster, item and map detail pages use numeric IDs.",
+    "Mapledb NPC, monster and item sample detail images referenced maplestory.io GMS version 62.",
+    "The game requests complete lists page by page, then fetches selected details and images on demand."
+  ],
+  "asset_policy": "Do not bundle original game sprites in the repository or Windows release. Preview remotely and cache only selected files locally for the user's own session.",
+  "api_base": "https://maplestory.io/api/gms/62"
+}

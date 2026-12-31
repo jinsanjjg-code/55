@@ -1,0 +1,51 @@
+{
+  "npc": [
+    {
+      "id": 9010010,
+      "name": "카산드라 Cassandra",
+      "mapledb_url": "https://mapledb.kr/search.php?q=9010010&t=npc",
+      "icon_url": "https://maplestory.io/api/gms/62/npc/9010010/icon",
+      "maps": ["헤네시스", "페리온", "리스항구", "슬리피우드", "오르비스", "엘나스", "루디브리엄", "지구방위본부", "아랫마을", "아쿠아리움", "리프레", "무릉", "백초마을", "아리안트", "마가티아", "버섯신사"],
+      "record_basis": "Mapledb NPC detail page"
+    }
+  ],
+  "mob": [
+    {
+      "id": 100100,
+      "name": "달팽이 Snail",
+      "level": 1,
+      "exp": 3,
+      "hp": 8,
+      "mp": 0,
+      "spawn_maps": ["작은숲속 1", "위험한숲속", "암허스트", "암허스트민가", "헤네시스동쪽숲", "엘리니아남쪽숲", "페리온동쪽령", "커닝시티중앙숲III", "세갈래길"],
+      "icon_url": "https://maplestory.io/api/gms/62/mob/100100/icon",
+      "mapledb_url": "https://mapledb.kr/search.php?q=100100&t=mob",
+      "record_basis": "Mapledb Snail detail page"
+    }
+  ],
+  "item": [
+    {
+      "id": 2000000,
+      "name": "빨간 포션 Red Potion",
+      "level": 0,
+      "category": "소비 / 포션",
+      "shop_price_meso": 25,
+      "hp_recovery": "약 50",
+      "description": "붉은 약초로 만든 물약이다. HP를 약 50 회복시킨다.",
+      "icon_url": "https://maplestory.io/api/gms/62/item/2000000/icon",
+      "mapledb_url": "https://mapledb.kr/search.php?q=2000000&t=item",
+      "record_basis": "Mapledb Red Potion detail page"
+    }
+  ],
+  "map": [
+    {
+      "id": 100000000,
+      "name": "헤네시스: 헤네시스 Victoria Road: Henesys",
+      "npcs": ["브루스", "쿠커스", "코코", "건방진 토끼", "토마스", "듀이", "스피넬", "빅토리아 중형택시", "세자르", "카산드라", "리나", "장로 스탄", "밍밍부인", "카밀라", "제이", "로아", "메이플 운영자"],
+      "minimap_url": "https://mapledb.kr/Assets/image/minimaps/100000000.png",
+      "map_render_url": "https://maplestory.io/api/gms/62/map/100000000/render/0?showLife=true&showPortals=true&showBackgrounds=true",
+      "mapledb_url": "https://mapledb.kr/search.php?q=100000000&t=map",
+      "record_basis": "Mapledb Henesys map detail page"
+    }
+  ]
+}

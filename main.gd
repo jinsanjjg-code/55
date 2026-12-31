@@ -4,6 +4,7 @@ extends Node3D
 const Poly = preload("res://poly.gd")
 const Person = preload("res://person.gd")
 const VehicleScript = preload("res://vehicle.gd")
+const MapleDBBrowser = preload("res://mapledb_browser.gd")
 const WORLD_LIMIT := 1900.0
 
 var noise := FastNoiseLite.new()
@@ -19,6 +20,7 @@ var hint: Label
 var talk: Label
 var talk_time := 0.0
 var inventory_panel: PanelContainer
+var mapledb_browser: CanvasLayer
 var active_vehicle
 var vehicle_instances: Dictionary = {}
 
@@ -194,7 +196,7 @@ func _ui() -> void:
 	add_child(layer)
 	var font = _font()
 	var help = Label.new()
-	help.text = "WASD 이동 · Shift 달리기 · Space 점프/브레이크 · 마우스 드래그 시점 · 휠 확대 · I 탈것 인벤토리 · E 탑승/하차"
+	help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 마우스 드래그 시점 · I 탈것 · E 대화/탑승 · J MapleDB 도감"
 	help.position = Vector2(16, 12)
 	hint = Label.new()
 	talk = Label.new()
@@ -243,6 +245,9 @@ func _ui() -> void:
 	close.pressed.connect(_toggle_inventory)
 	box.add_child(close)
 
+	mapledb_browser = MapleDBBrowser.new()
+	add_child(mapledb_browser)
+
 func _add_vehicle_inventory_button(parent: VBoxContainer, font: Font, title: String, details: String, kind: String) -> void:
 	var button = Button.new()
 	button.text = title + "\n" + details
@@ -259,6 +264,11 @@ func _toggle_inventory() -> void:
 	inventory_panel.visible = not inventory_panel.visible
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if mapledb_browser != null and mapledb_browser.is_open():
+		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_J:
+			mapledb_browser.toggle()
+		get_viewport().set_input_as_handled()
+		return
 	if ev is InputEventMouseMotion and not inventory_panel.visible and ev.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT):
 		pivot.rotation.y -= ev.relative.x * 0.006
 		arm.rotation.x = clampf(arm.rotation.x - ev.relative.y * 0.004, -1.2, 0.1)
@@ -270,6 +280,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
 		if ev.physical_keycode == KEY_I:
 			_toggle_inventory()
+			get_viewport().set_input_as_handled()
+		elif ev.physical_keycode == KEY_J:
+			mapledb_browser.toggle()
 			get_viewport().set_input_as_handled()
 		elif ev.physical_keycode == KEY_E:
 			if active_vehicle != null:
@@ -382,7 +395,7 @@ func _physics_process(delta: float) -> void:
 		var move = Vector2(_key(KEY_D) - _key(KEY_A), _key(KEY_W) - _key(KEY_S))
 		var vertical = _key(KEY_SPACE) - _key(KEY_CTRL)
 		var brake = 1.0 if _key(KEY_SPACE) > 0.0 or _key(KEY_CTRL) > 0.0 else 0.0
-		if inventory_panel.visible:
+		if inventory_panel.visible or (mapledb_browser != null and mapledb_browser.is_open()):
 			move = Vector2.ZERO
 			vertical = 0.0
 			brake = 1.0
@@ -399,7 +412,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		var dir = Vector3(_key(KEY_D) - _key(KEY_A), 0, _key(KEY_S) - _key(KEY_W)).normalized().rotated(Vector3.UP, pivot.rotation.y)
 		var speed = 14.0 if _key(KEY_SHIFT) > 0.0 else 5.0
-		if inventory_panel.visible:
+		if inventory_panel.visible or (mapledb_browser != null and mapledb_browser.is_open()):
 			dir = Vector3.ZERO
 		var acceleration = 24.0 if player.is_on_floor() else 6.0
 		player.velocity.x = move_toward(player.velocity.x, dir.x * speed, acceleration * delta)
