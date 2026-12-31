@@ -7,6 +7,7 @@ const MOUSE_SENSITIVITY := 0.0027
 
 var _camera_pivot: Node3D
 var _camera_pitch := -0.24
+var _camera_yaw := 0.0
 var _talk_cooldown := 0.0
 var _footstep_timer := 0.0
 var _walk_phase := 0.0
@@ -182,7 +183,8 @@ func _configure_input() -> void:
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
         # Mouse look rotates the camera rig, not the hero body. The body turns toward movement.
-        _camera_pivot.rotation.y -= event.relative.x * MOUSE_SENSITIVITY
+        _camera_yaw -= event.relative.x * MOUSE_SENSITIVITY
+        _camera_pivot.rotation.y = _camera_yaw
         _camera_pitch = clampf(_camera_pitch - event.relative.y * MOUSE_SENSITIVITY, -1.0, 0.25)
         _camera_pivot.rotation.x = _camera_pitch
     elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -196,7 +198,7 @@ func _physics_process(delta: float) -> void:
     var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 
     # Movement remains camera-relative, while the hero model turns independently.
-    var camera_yaw_basis := Basis(Vector3.UP, _camera_pivot.global_rotation.y)
+    var camera_yaw_basis := Basis(Vector3.UP, _camera_yaw)
     var forward := -camera_yaw_basis.z
     var right := camera_yaw_basis.x
     var direction := (right * input_vector.x + forward * -input_vector.y).normalized()
