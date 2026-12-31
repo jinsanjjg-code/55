@@ -67,8 +67,8 @@ jobs:
           Write-Host "Using Godot: $($godot.FullName)"
           Write-Host "Windows x64 export template: $templateMarker"
 
-      - name: Cache godot-cpp and native OPL3 build
-        uses: actions/cache@v4
+      - name: Restore godot-cpp and native OPL3 build cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             .ci/godot-cpp
@@ -91,6 +91,17 @@ jobs:
             throw "The OPL3 GDExtension DLL was not generated at $extensionDll."
           }
           Get-Item $extensionDll | Select-Object Name, Length
+
+      # Save intermediate C++ objects even if the extension compile fails.
+      # This preserves incremental progress for the next Windows runner retry.
+      - name: Save godot-cpp and native OPL3 build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .ci/godot-cpp
+            .ci/opl3-build
+          key: godot-cpp-4.4-opl3-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
 
 
       - name: Import project and validate scripts
