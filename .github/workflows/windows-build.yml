@@ -106,7 +106,7 @@ jobs:
             throw "Godot script import reported errors (exit code $exitCode)."
           }
 
-      - name: Run headless scene smoke test      - name: Verify three independent OPL3 chips generate stereo PCM
+      - name: Verify three independent OPL3 chips generate stereo PCM
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -122,7 +122,7 @@ jobs:
             throw "The OPL3 smoke test did not report its success marker."
           }
 
-
+      - name: Run headless scene smoke test
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
