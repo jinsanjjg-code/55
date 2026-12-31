@@ -147,7 +147,7 @@ jobs:
             # workflow run replace the status written by a newer run.
             git fetch -q "$remote" refs/heads/ci-log:refs/remotes/log/ci-log || true
             remote_status=$(git show refs/remotes/log/ci-log:status.txt 2>/dev/null || true)
-            remote_run=$(printf '%s\\n' "$remote_status" | sed -n 's/^run \\([0-9][0-9]*\\).*/\\1/p')
+            remote_run=$(printf '%s\n' "$remote_status" | sed -n 's/^run \([0-9][0-9]*\).*/\1/p')
             if [ -n "$remote_run" ] && [ "$remote_run" -ge "$GITHUB_RUN_NUMBER" ]; then
               echo "Skipping stale log run $GITHUB_RUN_NUMBER; ci-log already contains run $remote_run"
               exit 0
