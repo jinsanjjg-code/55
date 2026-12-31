@@ -1,7 +1,5 @@
 extends Node
 
-const OPL3_EXTENSION = preload("res://addons/opl3/opl3.gdextension")
-
 var master_volume: float = 0.80
 var bgm_volume: float = 0.55
 var sfx_volume: float = 0.80
@@ -14,6 +12,7 @@ const BGM_MELODY: Array[int] = [76,79,83,79,81,79,76,72,74,79,81,79,76,74,72,74,
 const BGM_CHORD_ROOTS: Array[int] = [60,55,57,53]
 const BGM_ARPEGGIO: Array[int] = [0,7,12,7,4,7,12,7]
 
+var _opl3_extension: Resource
 var _engines: Array[Dictionary] = []
 var _note_off_events: Array[Dictionary] = []
 var _bgm_accumulator: float = 0.0
@@ -24,6 +23,12 @@ var _alternate_footstep: bool = false
 func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
     _load_settings()
+    # Load the native extension only when the game starts. Do not preload the DLL
+    # while the editor scans scripts; a bad native module must not crash project import.
+    _opl3_extension = load("res://addons/opl3/opl3.gdextension")
+    if _opl3_extension == null:
+        push_error("Could not load the Nuked OPL3 GDExtension resource.")
+        return
     if not ClassDB.class_exists(&"OPL3Synth"):
         push_error("Nuked OPL3 GDExtension did not register OPL3Synth.")
         return

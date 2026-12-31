@@ -1,11 +1,16 @@
 extends SceneTree
 
-const OPL3_EXTENSION = preload("res://addons/opl3/opl3.gdextension")
-
 func _initialize() -> void:
     call_deferred("_run_smoke_test")
 
 func _run_smoke_test() -> void:
+    # Load at runtime so ordinary editor import does not initialize native code.
+    var extension: Resource = load("res://addons/opl3/opl3.gdextension")
+    if extension == null:
+        push_error("OPL3 SMOKE TEST FAILED: GDExtension resource could not be loaded.")
+        quit(1)
+        return
+    await process_frame
     if not ClassDB.class_exists(&"OPL3Synth"):
         push_error("OPL3 SMOKE TEST FAILED: extension class is unavailable.")
         quit(1)
