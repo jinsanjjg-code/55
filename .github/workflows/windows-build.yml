@@ -37,7 +37,7 @@ jobs:
           if (-not $godot) {
             New-Item -ItemType Directory -Path $engineRoot -Force | Out-Null
             $engineArchive = Join-Path $env:RUNNER_TEMP "godot-4.8-win64.zip"
-            $engineUrl = "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64_console.exe.zip"
+            $engineUrl = "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip"
             Invoke-WebRequest -Uri $engineUrl -OutFile $engineArchive
             Expand-Archive -Path $engineArchive -DestinationPath $engineRoot -Force
             $godot = Get-ChildItem -Path $engineRoot -Filter "*console.exe" -Recurse | Select-Object -First 1
@@ -50,7 +50,7 @@ jobs:
           if (-not (Test-Path $templateMarker)) {
             $templateArchive = Join-Path $env:RUNNER_TEMP "godot-4.8-templates.tpz"
             $templateZip = Join-Path $env:RUNNER_TEMP "godot-4.8-templates.zip"
-            $templateUrl = "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
+            $templateUrl = "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
             Invoke-WebRequest -Uri $templateUrl -OutFile $templateArchive
             Copy-Item $templateArchive $templateZip -Force
             $templateExtract = Join-Path $env:RUNNER_TEMP "godot-templates"
