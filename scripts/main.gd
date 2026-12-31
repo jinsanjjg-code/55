@@ -41,20 +41,21 @@ func _build_world_effects() -> void:
 
 
 func _update_villager_facing(delta: float) -> void:
-    var player := get_node_or_null("Player") as Node3D
-    if not player:
+    var player_node: Node3D = get_node_or_null("Player") as Node3D
+    if player_node == null:
         return
 
-    for villager in get_tree().get_nodes_in_group("villagers"):
-        if not villager is Node3D:
+    for villager_value in get_tree().get_nodes_in_group("villagers"):
+        var villager_node: Node3D = villager_value as Node3D
+        if villager_node == null:
             continue
 
-        var to_player := player.global_position - villager.global_position
+        var to_player: Vector3 = player_node.global_position - villager_node.global_position
         to_player.y = 0.0
         if to_player.length_squared() > 0.01 and to_player.length_squared() <= 144.0:
             # Villager faces are modelled toward +Z; smoothly turn toward nearby player.
-            var target_yaw := atan2(to_player.x, to_player.z)
-            villager.rotation.y = lerp_angle(villager.rotation.y, target_yaw, minf(1.0, delta * 2.6))
+            var target_yaw: float = atan2(to_player.x, to_player.z)
+            villager_node.rotation.y = lerp_angle(villager_node.rotation.y, target_yaw, minf(1.0, delta * 2.6))
 
 
 func _build_audio_manager() -> void:

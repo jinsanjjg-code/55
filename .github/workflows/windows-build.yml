@@ -73,7 +73,8 @@ jobs:
           path: |
             .ci/godot-cpp
             .ci/opl3-build
-          key: godot-cpp-4.4-opl3-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
+            addons/opl3/bin
+          key: godot-cpp-4.4-opl3-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
           restore-keys: |
             godot-cpp-4.4-opl3-windows-x64-
 
@@ -101,7 +102,8 @@ jobs:
           path: |
             .ci/godot-cpp
             .ci/opl3-build
-          key: godot-cpp-4.4-opl3-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
+            addons/opl3/bin
+          key: godot-cpp-4.4-opl3-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
 
 
       - name: Import project and validate scripts
