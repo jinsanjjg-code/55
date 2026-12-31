@@ -5,9 +5,9 @@ include(FetchContent)
 set(FETCHCONTENT_QUIET OFF)
 
 set(OPL3_VARIANT "release" CACHE STRING "OPL3 GDExtension binary variant (debug or release)")
-set_property(CACHE OPL3_VARIANT PROPERTY STRINGS "debug" "editor" "release")
-if(NOT OPL3_VARIANT STREQUAL "debug" AND NOT OPL3_VARIANT STREQUAL "editor" AND NOT OPL3_VARIANT STREQUAL "release")
-    message(FATAL_ERROR "OPL3_VARIANT must be debug, editor, or release.")
+set_property(CACHE OPL3_VARIANT PROPERTY STRINGS "debug" "release")
+if(NOT OPL3_VARIANT STREQUAL "debug" AND NOT OPL3_VARIANT STREQUAL "release")
+    message(FATAL_ERROR "OPL3_VARIANT must be debug or release.")
 endif()
 
 FetchContent_Declare(
