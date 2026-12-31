@@ -1,5 +1,7 @@
 extends Node
 
+const OPL3_EXTENSION = preload("res://addons/opl3/opl3.gdextension")
+
 var master_volume: float = 0.80
 var bgm_volume: float = 0.55
 var sfx_volume: float = 0.80

@@ -1,4 +1,5 @@
 #include "opl3_synth.h"
+#include <gdextension_interface.h>
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -94,6 +95,9 @@ float OPL3Synth::get_volume()const{return volume_;}
 int OPL3Synth::get_sample_rate()const{return static_cast<int>(sample_rate_);}
 bool OPL3Synth::is_initialized()const{return initialized_;}
 }
+
+using namespace godot;
+
 void initialize_opl3_module(ModuleInitializationLevel level){if(level==MODULE_INITIALIZATION_LEVEL_SCENE)godot::ClassDB::register_class<godot::OPL3Synth>();}
 void uninitialize_opl3_module(ModuleInitializationLevel){}
 extern "C" {
