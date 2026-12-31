@@ -20,20 +20,20 @@ FetchContent_MakeAvailable(godot-cpp)
 add_library(opl3_gdextension SHARED opl3_synth.cpp vendor/opl3.c)
 target_link_libraries(opl3_gdextension PRIVATE godot-cpp)
 target_include_directories(opl3_gdextension PRIVATE
-    "\${CMAKE_CURRENT_SOURCE_DIR}"
-    "\${CMAKE_CURRENT_SOURCE_DIR}/vendor"
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/vendor"
 )
 target_compile_features(opl3_gdextension PRIVATE cxx_std_17)
 set_target_properties(opl3_gdextension PROPERTIES
     PREFIX ""
-    OUTPUT_NAME "opl3_gdextension_\${OPL3_VARIANT}"
+    OUTPUT_NAME "opl3_gdextension_${OPL3_VARIANT}"
     C_STANDARD 99
     C_STANDARD_REQUIRED YES
     CXX_STANDARD 17
     CXX_EXTENSIONS OFF
     CXX_STANDARD_REQUIRED YES
     POSITION_INDEPENDENT_CODE ON
-    RUNTIME_OUTPUT_DIRECTORY "$<1:\${CMAKE_CURRENT_SOURCE_DIR}/../bin>"
-    LIBRARY_OUTPUT_DIRECTORY "$<1:\${CMAKE_CURRENT_SOURCE_DIR}/../bin>"
-    ARCHIVE_OUTPUT_DIRECTORY "$<1:\${CMAKE_CURRENT_SOURCE_DIR}/../bin>"
+    RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_SOURCE_DIR}/../bin>"
+    LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_SOURCE_DIR}/../bin>"
+    ARCHIVE_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_SOURCE_DIR}/../bin>"
 )
