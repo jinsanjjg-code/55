@@ -134,7 +134,7 @@ func _player() -> void:
 	player.add_child(player_collider)
 	hero = Person.new()
 	player.add_child(hero)
-	hero.setup(Color("2f5fa8"), Color("3a3a48"), Color("6b3a1e"), true)
+	hero.setup(Color("2863aa"), Color("37394f"), Color("c86d39"), true, 0)
 	pivot = Node3D.new()
 	pivot.position.y = 1.6
 	player.add_child(pivot)
@@ -172,7 +172,7 @@ func _villagers() -> void:
 		add_child(body)
 		var model = Person.new()
 		body.add_child(model)
-		model.setup(Color.from_hsv(i / 6.0, 0.55, 0.75), Color.from_hsv(0.08, 0.4, 0.35), Color.from_hsv(0.07, 0.6, 0.15 + i * 0.1))
+		model.setup(Color.from_hsv(i / 6.0, 0.55, 0.75), Color.from_hsv(0.08, 0.4, 0.35), Color.from_hsv(0.07, 0.6, 0.15 + i * 0.1), false, i)
 		if i == 4:
 			model.scale = Vector3.ONE * 0.7
 		var tag = Label3D.new()
