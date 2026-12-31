@@ -2,6 +2,62 @@ name: build-windows
 on:
   push:
     branches: [main]
+    # Project builds run only when runtime/build inputs change.
+    # Documentation and workflow-instruction-only commits are intentionally ignored.
+    paths:
+      - '*.gd'
+      - '**/*.gd'
+      - '*.tscn'
+      - '**/*.tscn'
+      - '*.gdshader'
+      - '**/*.gdshader'
+      - '*.gdextension'
+      - '**/*.gdextension'
+      - '*.tres'
+      - '**/*.tres'
+      - '*.res'
+      - '**/*.res'
+      - '*.import'
+      - '**/*.import'
+      - '*.cpp'
+      - '**/*.cpp'
+      - '*.c'
+      - '**/*.c'
+      - '*.h'
+      - '**/*.h'
+      - '*.hpp'
+      - '**/*.hpp'
+      - '*.png'
+      - '**/*.png'
+      - '*.jpg'
+      - '**/*.jpg'
+      - '*.jpeg'
+      - '**/*.jpeg'
+      - '*.webp'
+      - '**/*.webp'
+      - '*.svg'
+      - '**/*.svg'
+      - '*.wav'
+      - '**/*.wav'
+      - '*.ogg'
+      - '**/*.ogg'
+      - '*.mp3'
+      - '**/*.mp3'
+      - '*.glb'
+      - '**/*.glb'
+      - '*.gltf'
+      - '**/*.gltf'
+      - '*.blend'
+      - '**/*.blend'
+      - '*.ttf'
+      - '**/*.ttf'
+      - '*.otf'
+      - '**/*.otf'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - 'native/**'
+      - 'bin/**'
+      - 'assets/**'
   workflow_dispatch:
 permissions:
   contents: write
@@ -75,12 +131,29 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          mkdir /tmp/l
+          mkdir -p /tmp/l
           cp build.log /tmp/l/ 2>/dev/null || true
           echo "run ${{ github.run_number }} ${{ job.status }} ${{ github.sha }}" > /tmp/l/status.txt
           cd /tmp/l
           git init -q -b ci-log
           git add .
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm log
-          git push -qf https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }} ci-log
+
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          for attempt in 1 2 3 4 5 6; do
+            if git push -qf "$remote" HEAD:refs/heads/ci-log; then
+              echo "ci-log updated successfully"
+              exit 0
+            fi
+            if [ "$attempt" -lt 6 ]; then
+              delay=$((attempt + RANDOM % 3))
+              echo "::warning::ci-log ref changed concurrently; retrying in ${delay}s (${attempt}/6)"
+              sleep "$delay"
+            fi
+          done
+
+          # Log publication must not turn a successful project build into a failed build.
+          echo "::warning::Could not update ci-log after 6 attempts; build output remains available in this Actions run."
+          exit 0
