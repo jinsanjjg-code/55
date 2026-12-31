@@ -5,6 +5,7 @@ const Poly = preload("res://poly.gd")
 const Person = preload("res://person.gd")
 const VehicleScript = preload("res://vehicle.gd")
 const WORLD_LIMIT := 1900.0
+const SAVE_PATH := "user://savegame.cfg"
 
 var noise := FastNoiseLite.new()
 var rng := RandomNumberGenerator.new()
@@ -19,8 +20,20 @@ var hint: Label
 var talk: Label
 var talk_time := 0.0
 var inventory_panel: PanelContainer
+var quest_log_panel: PanelContainer
+var quest_log_text: Label
+var shop_panel: PanelContainer
+var shop_stock_box: VBoxContainer
+var shop_title_label: Label
+var shop_gold_label: Label
+var currency_label: Label
 var active_vehicle
 var vehicle_instances: Dictionary = {}
+var quest_items: Array[Dictionary] = []
+var quest_states: Dictionary = {}
+var material_inventory: Dictionary = {}
+var collected_pickups: Dictionary = {}
+var gold := 85
 
 # Virtual environment hooks. World/large-world scripts override these defaults.
 func river_x(_z: float) -> float:
@@ -46,6 +59,7 @@ func _ready() -> void:
 	_nature()
 	_player()
 	_villagers()
+	_load_progress()
 	_ui()
 
 func _sky() -> void:
@@ -189,13 +203,40 @@ func _font() -> Font:
 	f.font_names = PackedStringArray(["Malgun Gothic", "sans-serif"])
 	return f
 
+func _load_progress() -> void:
+	var file = ConfigFile.new()
+	if file.load(SAVE_PATH) != OK:
+		return
+	gold = int(file.get_value("progress", "gold", gold))
+	quest_states = file.get_value("progress", "quests", {})
+	material_inventory = file.get_value("progress", "inventory", {})
+	collected_pickups = file.get_value("progress", "pickups", {})
+
+func _save_progress() -> void:
+	var file = ConfigFile.new()
+	file.set_value("progress", "gold", gold)
+	file.set_value("progress", "quests", quest_states)
+	file.set_value("progress", "inventory", material_inventory)
+	file.set_value("progress", "pickups", collected_pickups)
+	var result = file.save(SAVE_PATH)
+	if result != OK:
+		push_warning("Could not save adventure progress: %s" % error_string(result))
+
+
 func _ui() -> void:
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	var font = _font()
 	var help = Label.new()
-	help.text = "WASD 이동 · Shift 달리기 · Space 점프/브레이크 · 마우스 드래그 시점 · 휠 확대 · I 탈것 인벤토리 · E 탑승/하차"
+	help.text = "WASD 이동 · Shift 달리기 · Space 점프 · I 탈것 · J 퀘스트 · E 상호작용/탑승 · 마우스 시점"
 	help.position = Vector2(16, 12)
+	currency_label = Label.new()
+	currency_label.position = Vector2(16, 38)
+	currency_label.add_theme_font_override("font", font)
+	currency_label.add_theme_font_size_override("font_size", 18)
+	currency_label.add_theme_constant_override("outline_size", 5)
+	currency_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	layer.add_child(currency_label)
 	hint = Label.new()
 	talk = Label.new()
 	for l in [help, hint, talk]:
@@ -243,6 +284,66 @@ func _ui() -> void:
 	close.pressed.connect(_toggle_inventory)
 	box.add_child(close)
 
+	quest_log_panel = PanelContainer.new()
+	quest_log_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	quest_log_panel.offset_left = -270
+	quest_log_panel.offset_right = 270
+	quest_log_panel.offset_top = -185
+	quest_log_panel.offset_bottom = 185
+	quest_log_panel.visible = false
+	layer.add_child(quest_log_panel)
+	var quest_box = VBoxContainer.new()
+	quest_box.add_theme_constant_override("separation", 10)
+	quest_log_panel.add_child(quest_box)
+	var quest_title = Label.new()
+	quest_title.text = "모험 일지 · 의뢰와 소지품"
+	quest_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quest_title.add_theme_font_override("font", font)
+	quest_title.add_theme_font_size_override("font_size", 23)
+	quest_box.add_child(quest_title)
+	quest_log_text = Label.new()
+	quest_log_text.custom_minimum_size = Vector2(500, 255)
+	quest_log_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quest_log_text.add_theme_font_override("font", font)
+	quest_log_text.add_theme_font_size_override("font_size", 17)
+	quest_box.add_child(quest_log_text)
+	var quest_close = Button.new()
+	quest_close.text = "닫기 (J)"
+	quest_close.focus_mode = Control.FOCUS_NONE
+	quest_close.add_theme_font_override("font", font)
+	quest_close.pressed.connect(_toggle_quest_log)
+	quest_box.add_child(quest_close)
+
+	shop_panel = PanelContainer.new()
+	shop_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	shop_panel.offset_left = -260
+	shop_panel.offset_right = 260
+	shop_panel.offset_top = -205
+	shop_panel.offset_bottom = 205
+	shop_panel.visible = false
+	layer.add_child(shop_panel)
+	var shop_box = VBoxContainer.new()
+	shop_box.add_theme_constant_override("separation", 9)
+	shop_panel.add_child(shop_box)
+	shop_title_label = Label.new()
+	shop_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_title_label.add_theme_font_override("font", font)
+	shop_title_label.add_theme_font_size_override("font_size", 23)
+	shop_box.add_child(shop_title_label)
+	shop_gold_label = Label.new()
+	shop_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_gold_label.add_theme_font_override("font", font)
+	shop_box.add_child(shop_gold_label)
+	shop_stock_box = VBoxContainer.new()
+	shop_box.add_child(shop_stock_box)
+	var shop_close = Button.new()
+	shop_close.text = "상점 나가기 (E)"
+	shop_close.focus_mode = Control.FOCUS_NONE
+	shop_close.add_theme_font_override("font", font)
+	shop_close.pressed.connect(_close_shop)
+	shop_box.add_child(shop_close)
+	_refresh_quest_log()
+
 func _add_vehicle_inventory_button(parent: VBoxContainer, font: Font, title: String, details: String, kind: String) -> void:
 	var button = Button.new()
 	button.text = title + "\n" + details
@@ -257,12 +358,16 @@ func _toggle_inventory() -> void:
 		hint.text = "탑승 중에는 인벤토리를 열 수 없습니다. E로 하차하세요."
 		return
 	inventory_panel.visible = not inventory_panel.visible
+	if inventory_panel.visible:
+		quest_log_panel.visible = false
+		shop_panel.visible = false
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if ev is InputEventMouseMotion and not inventory_panel.visible and ev.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT):
+	var modal_open = inventory_panel.visible or quest_log_panel.visible or shop_panel.visible
+	if ev is InputEventMouseMotion and not modal_open and ev.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT):
 		pivot.rotation.y -= ev.relative.x * 0.006
 		arm.rotation.x = clampf(arm.rotation.x - ev.relative.y * 0.004, -1.2, 0.1)
-	elif ev is InputEventMouseButton and ev.pressed and not inventory_panel.visible:
+	elif ev is InputEventMouseButton and ev.pressed and not modal_open:
 		if ev.button_index == MOUSE_BUTTON_WHEEL_UP:
 			arm.spring_length = maxf(3.0, arm.spring_length - 0.7)
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -271,18 +376,29 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.physical_keycode == KEY_I:
 			_toggle_inventory()
 			get_viewport().set_input_as_handled()
+		elif ev.physical_keycode == KEY_J:
+			_toggle_quest_log()
+			get_viewport().set_input_as_handled()
 		elif ev.physical_keycode == KEY_E:
-			if active_vehicle != null:
+			if inventory_panel.visible or quest_log_panel.visible:
+				get_viewport().set_input_as_handled()
+				return
+			if shop_panel.visible:
+				_close_shop()
+			elif active_vehicle != null:
 				_dismount_vehicle()
 			else:
-				var nearby = _near_vehicle()
-				if nearby != null:
-					_mount_vehicle(nearby)
+				var item = _near_quest_item()
+				if not item.is_empty():
+					_collect_quest_item(item)
 				else:
-					var n = _near()
-					if n != null:
-						talk.text = n.name + ": " + n.line
-						talk_time = 4.0
+					var nearby = _near_vehicle()
+					if nearby != null:
+						_mount_vehicle(nearby)
+					else:
+						var n = _near()
+						if n != null:
+							_interact_npc(n)
 			get_viewport().set_input_as_handled()
 
 func _near():
@@ -290,6 +406,172 @@ func _near():
 		if n.node.global_position.distance_to(player.global_position) < 2.6:
 			return n
 	return null
+
+func _toggle_quest_log() -> void:
+	quest_log_panel.visible = not quest_log_panel.visible
+	if quest_log_panel.visible:
+		inventory_panel.visible = false
+		shop_panel.visible = false
+		_refresh_quest_log()
+
+func _near_quest_item() -> Dictionary:
+	for entry in quest_items:
+		var node = entry.get("node")
+		if not is_instance_valid(node):
+			continue
+		var qid = str(entry.get("quest_id", ""))
+		if not quest_states.has(qid):
+			continue
+		var state: Dictionary = quest_states[qid]
+		if state.get("status", "") != "active":
+			continue
+		if node.global_position.distance_to(player.global_position) < 2.8:
+			return entry
+	return {}
+
+func _collect_quest_item(entry: Dictionary) -> void:
+	var qid = str(entry.get("quest_id", ""))
+	if not quest_states.has(qid):
+		return
+	var state: Dictionary = quest_states[qid]
+	if state.get("status", "") != "active":
+		return
+	var item_name = str(entry.get("item_name", "수집품"))
+	state["count"] = int(state.get("count", 0)) + 1
+	quest_states[qid] = state
+	material_inventory[item_name] = int(material_inventory.get(item_name, 0)) + 1
+	var node = entry.get("node")
+	if is_instance_valid(node):
+		node.queue_free()
+	quest_items.erase(entry)
+	collected_pickups[str(entry.get("pickup_id", ""))] = true
+	_save_progress()
+	talk.text = "%s 획득 · %d/%d" % [item_name, state["count"], state["required"]]
+	talk_time = 3.0
+	_refresh_quest_log()
+
+func _interact_npc(npc: Dictionary) -> void:
+	var qid = str(npc.get("quest_id", ""))
+	if qid != "":
+		if not quest_states.has(qid):
+			for prerequisite in npc.get("quest_requires", []):
+				var prerequisite_state: Dictionary = quest_states.get(str(prerequisite), {})
+				if prerequisite_state.get("status", "") != "done":
+					talk.text = npc.get("quest_locked", "먼저 다른 지역의 의뢰를 해결해 주세요.")
+					talk_time = 5.0
+					return
+			quest_states[qid] = {
+				"status": "active",
+				"count": 0,
+				"required": int(npc.get("quest_required", 1)),
+				"item_name": str(npc.get("quest_item", "수집품")),
+				"title": str(npc.get("quest_title", "새 의뢰")),
+				"reward": int(npc.get("quest_reward", 20)),
+				"description": str(npc.get("quest_description", "필요한 물건을 모아 돌아오세요."))
+			}
+			talk.text = str(npc.get("quest_offer", npc.get("quest_description", "의뢰를 맡았습니다.")))
+			talk_time = 6.0
+			_save_progress()
+			_refresh_quest_log()
+			return
+		var state: Dictionary = quest_states[qid]
+		if state.get("status", "") == "active":
+			if int(state.get("count", 0)) >= int(state.get("required", 1)):
+				state["status"] = "done"
+				quest_states[qid] = state
+				gold += int(state.get("reward", 0))
+				talk.text = str(npc.get("quest_complete", "의뢰를 훌륭히 완수했군! 보상을 받게."))
+			else:
+				talk.text = "%s (%d/%d)" % [npc.get("quest_progress", "아직 수집품이 더 필요합니다."), state.get("count", 0), state.get("required", 1)]
+			talk_time = 6.0
+			_save_progress()
+			_refresh_quest_log()
+			return
+		if state.get("status", "") == "done" and npc.has("shop_goods"):
+			_open_shop(npc)
+			return
+		talk.text = str(npc.get("quest_after", npc.get("line", "고맙네.")))
+		talk_time = 5.0
+		return
+	if npc.has("shop_goods"):
+		_open_shop(npc)
+		return
+	var lines: Array = npc.get("story_lines", [])
+	if not lines.is_empty():
+		var index = int(npc.get("story_index", 0)) % lines.size()
+		talk.text = str(lines[index])
+		npc["story_index"] = index + 1
+	else:
+		talk.text = str(npc.get("line", "반갑습니다."))
+	talk_time = 5.0
+
+func _open_shop(npc: Dictionary) -> void:
+	shop_panel.visible = true
+	inventory_panel.visible = false
+	quest_log_panel.visible = false
+	shop_title_label.text = str(npc.get("name", "상점")) + "의 상점"
+	shop_gold_label.text = "보유 골드: %d G" % gold
+	for child in shop_stock_box.get_children():
+		child.queue_free()
+	for good in npc.get("shop_goods", []):
+		var button = Button.new()
+		button.text = "%s  ·  %d G\n%s" % [good.get("name", good.get("item", "상품")), int(good.get("price", 0)), good.get("description", "구매합니다.")]
+		button.custom_minimum_size = Vector2(455, 62)
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(_buy_shop_item.bind(good))
+		shop_stock_box.add_child(button)
+	_refresh_quest_log()
+
+func _buy_shop_item(good: Dictionary) -> void:
+	var price = int(good.get("price", 0))
+	if gold < price:
+		talk.text = "골드가 부족합니다."
+		talk_time = 3.0
+		return
+	gold -= price
+	var item_name = str(good.get("item", good.get("name", "상품")))
+	material_inventory[item_name] = int(material_inventory.get(item_name, 0)) + 1
+	_save_progress()
+	shop_gold_label.text = "보유 골드: %d G" % gold
+	talk.text = "%s 구매 완료" % str(good.get("name", item_name))
+	talk_time = 3.0
+	_refresh_quest_log()
+
+func _close_shop() -> void:
+	shop_panel.visible = false
+
+func _refresh_quest_log() -> void:
+	if quest_log_text == null:
+		return
+	var lines: Array[String] = ["골드: %d G" % gold, "", "[진행 중인 의뢰]"]
+	var active_count := 0
+	for qid in quest_states.keys():
+		var state: Dictionary = quest_states[qid]
+		if state.get("status", "") == "active":
+			active_count += 1
+			lines.append("· %s — %s (%d/%d)" % [state.get("title", qid), state.get("description", ""), state.get("count", 0), state.get("required", 1)])
+	if active_count == 0:
+		lines.append("아직 진행 중인 의뢰가 없습니다. 마을과 도시의 주민에게 말을 걸어 보세요.")
+	lines.append("")
+	lines.append("[완료한 의뢰]")
+	var done_count := 0
+	for qid in quest_states.keys():
+		var state: Dictionary = quest_states[qid]
+		if state.get("status", "") == "done":
+			done_count += 1
+			lines.append("✓ " + str(state.get("title", qid)))
+	if done_count == 0:
+		lines.append("완료한 의뢰가 없습니다.")
+	lines.append("")
+	lines.append("[소지품]")
+	if material_inventory.is_empty():
+		lines.append("수집한 재료가 없습니다.")
+	else:
+		for item_name in material_inventory.keys():
+			lines.append("· %s x%d" % [item_name, material_inventory[item_name]])
+	quest_log_text.text = "\n".join(lines)
+	if currency_label != null:
+		currency_label.text = "골드 %d G · J 모험 일지" % gold
 
 func _near_vehicle():
 	for value in vehicle_instances.values():
@@ -382,7 +664,7 @@ func _physics_process(delta: float) -> void:
 		var move = Vector2(_key(KEY_D) - _key(KEY_A), _key(KEY_W) - _key(KEY_S))
 		var vertical = _key(KEY_SPACE) - _key(KEY_CTRL)
 		var brake = 1.0 if _key(KEY_SPACE) > 0.0 or _key(KEY_CTRL) > 0.0 else 0.0
-		if inventory_panel.visible:
+		if inventory_panel.visible or quest_log_panel.visible or shop_panel.visible:
 			move = Vector2.ZERO
 			vertical = 0.0
 			brake = 1.0
@@ -399,7 +681,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		var dir = Vector3(_key(KEY_D) - _key(KEY_A), 0, _key(KEY_S) - _key(KEY_W)).normalized().rotated(Vector3.UP, pivot.rotation.y)
 		var speed = 14.0 if _key(KEY_SHIFT) > 0.0 else 5.0
-		if inventory_panel.visible:
+		if inventory_panel.visible or quest_log_panel.visible or shop_panel.visible:
 			dir = Vector3.ZERO
 		var acceleration = 24.0 if player.is_on_floor() else 6.0
 		player.velocity.x = move_toward(player.velocity.x, dir.x * speed, acceleration * delta)
@@ -419,10 +701,15 @@ func _physics_process(delta: float) -> void:
 		hero.animate(delta, dir.length() > 0.1)
 		var near = _near()
 		var near_vehicle = _near_vehicle()
-		if near_vehicle != null:
+		var near_item = _near_quest_item()
+		if not near_item.is_empty():
+			hint.text = "[E] 수집: " + str(near_item.get("item_name", "퀘스트 아이템"))
+		elif near_vehicle != null:
 			hint.text = "[E] 탑승: " + near_vehicle.vehicle_name
+		elif near != null:
+			hint.text = "[E] 대화/상호작용: " + near.name
 		else:
-			hint.text = "[E] 대화: " + near.name if near != null else ""
+			hint.text = ""
 	talk_time -= delta
 	if talk_time <= 0.0:
 		talk.text = ""
