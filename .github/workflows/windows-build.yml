@@ -67,7 +67,7 @@ jobs:
           Write-Host "Using Godot: $($godot.FullName)"
           Write-Host "Windows x64 export template: $templateMarker"
 
-      # Release and debug/template_debug are distinct godot-cpp ABIs. Keep separate build trees.
+      # The editor and release export share template_release; keep only the debug and release ABI build trees.
       - name: Restore godot-cpp and OPL3 release build cache
         id: restore-opl3-release
         uses: actions/cache/restore@v4
@@ -88,15 +88,6 @@ jobs:
           key: godot-cpp-4.4-opl3-debug-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
           restore-keys: |
             godot-cpp-4.4-opl3-debug-windows-x64-
-
-      - name: Restore OPL3 editor build cache
-        id: restore-opl3-editor
-        uses: actions/cache/restore@v4
-        with:
-          path: .ci/opl3-build-editor
-          key: godot-cpp-4.4-opl3-editor-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
-          restore-keys: |
-            godot-cpp-4.4-opl3-editor-windows-x64-
 
       - name: Restore pinned godot-cpp source cache
         id: restore-godotcpp-source
@@ -156,24 +147,6 @@ jobs:
           path: .ci/opl3-build-debug
           key: godot-cpp-4.4-opl3-debug-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
 
-      - name: Build Nuked OPL3 Windows x64 editor GDExtension
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          cmake -S addons/opl3/native -B .ci/opl3-build-editor -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=editor -DOPL3_VARIANT=editor "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/opl3-build-editor/fetchcontent" "-DFETCHCONTENT_SOURCE_DIR_GODOT-CPP=$env:GITHUB_WORKSPACE/.ci/godot-cpp-src"
-          if ($LASTEXITCODE -ne 0) { throw "CMake configure for the editor OPL3 GDExtension failed." }
-          cmake --build .ci/opl3-build-editor --config Release --parallel 2
-          if ($LASTEXITCODE -ne 0) { throw "Building the editor OPL3 GDExtension failed." }
-          $editorDll = "addons/opl3/bin/opl3_gdextension_editor.dll"
-          if (-not (Test-Path $editorDll)) { throw "Editor GDExtension DLL is missing: $editorDll" }
-          Get-Item $editorDll | Select-Object Name, Length
-
-      - name: Save OPL3 editor build cache
-        if: always() && steps.restore-opl3-editor.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: .ci/opl3-build-editor
-          key: godot-cpp-4.4-opl3-editor-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
 
       - name: Build Nuked OPL3 Windows x64 release GDExtension
         shell: pwsh
