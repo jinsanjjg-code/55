@@ -74,6 +74,13 @@ jobs:
           & $env:GODOT_EXE --headless --editor --path . --quit
           if ($LASTEXITCODE -ne 0) { throw "Godot project import or script validation failed with exit code $LASTEXITCODE." }
 
+      - name: Run headless scene smoke test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          & $env:GODOT_EXE --headless --path . --quit-after 3
+          if ($LASTEXITCODE -ne 0) { throw "Headless scene smoke test failed with exit code $LASTEXITCODE." }
+
       - name: Export Windows x64 executable
         shell: pwsh
         run: |
