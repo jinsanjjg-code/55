@@ -26,6 +26,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+    _update_villager_facing(delta)
     if _dialog_timer > 0.0:
         _dialog_timer -= delta
         if _dialog_timer <= 0.0 and _dialog_label:
@@ -37,6 +38,23 @@ func _build_world_effects() -> void:
     effects.name = "WorldEffects"
     effects.set_script(WORLD_EFFECTS_SCRIPT)
     add_child(effects)
+
+
+func _update_villager_facing(delta: float) -> void:
+    var player := get_node_or_null("Player") as Node3D
+    if not player:
+        return
+
+    for villager in get_tree().get_nodes_in_group("villagers"):
+        if not villager is Node3D:
+            continue
+
+        var to_player := player.global_position - villager.global_position
+        to_player.y = 0.0
+        if to_player.length_squared() > 0.01 and to_player.length_squared() <= 144.0:
+            # Villager faces are modelled toward +Z; smoothly turn toward nearby player.
+            var target_yaw := atan2(to_player.x, to_player.z)
+            villager.rotation.y = lerp_angle(villager.rotation.y, target_yaw, minf(1.0, delta * 2.6))
 
 
 func _build_audio_manager() -> void:
@@ -371,6 +389,11 @@ func _add_villager(person_name: String, dialogue: String, pos: Vector3, tunic: C
     var villager := Node3D.new()
     villager.name = person_name.replace(" ", "")
     villager.position = pos
+    var spawn_look := Vector3(0.0, 0.0, 13.0) - pos
+    spawn_look.y = 0.0
+    if spawn_look.length_squared() > 0.001:
+        # Start each villager facing the player spawn, giving the village varied orientations.
+        villager.rotation.y = atan2(spawn_look.x, spawn_look.z)
     villager.add_to_group("villagers")
     villager.set_meta("talk_name", person_name)
     villager.set_meta("talk_text", dialogue)

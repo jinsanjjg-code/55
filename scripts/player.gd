@@ -9,6 +9,14 @@ var _camera_pivot: Node3D
 var _camera_pitch := -0.24
 var _talk_cooldown := 0.0
 var _footstep_timer := 0.0
+var _walk_phase := 0.0
+var _character_model: Node3D
+var _left_leg_pivot: Node3D
+var _right_leg_pivot: Node3D
+var _left_arm_pivot: Node3D
+var _right_arm_pivot: Node3D
+
+const BODY_TURN_SPEED := 12.0
 
 
 func _ready() -> void:
@@ -68,24 +76,68 @@ func _add_sphere(parent: Node3D, item_name: String, pos: Vector3, dimensions: Ve
 
 
 func _create_character_model() -> void:
-    var model := Node3D.new()
-    model.name = "PolygonHero"
-    add_child(model)
-    _add_box(model, "Jacket", Vector3(0, 1.18, 0), Vector3(0.76, 0.95, 0.44), Color(0.20, 0.36, 0.62))
-    _add_box(model, "Leather belt", Vector3(0, 0.88, 0), Vector3(0.79, 0.12, 0.47), Color(0.24, 0.15, 0.09))
-    _add_box(model, "Left trouser leg", Vector3(-0.20, 0.44, 0), Vector3(0.27, 0.78, 0.31), Color(0.25, 0.26, 0.31))
-    _add_box(model, "Right trouser leg", Vector3(0.20, 0.44, 0), Vector3(0.27, 0.78, 0.31), Color(0.25, 0.26, 0.31))
-    _add_box(model, "Left boot", Vector3(-0.20, 0.12, 0.08), Vector3(0.32, 0.22, 0.43), Color(0.20, 0.13, 0.08))
-    _add_box(model, "Right boot", Vector3(0.20, 0.12, 0.08), Vector3(0.32, 0.22, 0.43), Color(0.20, 0.13, 0.08))
-    var left_arm := _add_box(model, "Left sleeve", Vector3(-0.51, 1.20, 0), Vector3(0.24, 0.79, 0.29), Color(0.20, 0.36, 0.62))
-    left_arm.rotation.z = -0.1
-    var right_arm := _add_box(model, "Right sleeve", Vector3(0.51, 1.20, 0), Vector3(0.24, 0.79, 0.29), Color(0.20, 0.36, 0.62))
-    right_arm.rotation.z = 0.1
-    _add_sphere(model, "Face", Vector3(0, 1.94, 0), Vector3(0.54, 0.63, 0.48), Color(0.86, 0.66, 0.50))
-    _add_sphere(model, "Hair", Vector3(0, 2.15, -0.04), Vector3(0.57, 0.34, 0.53), Color(0.22, 0.14, 0.09))
-    _add_sphere(model, "Left eye", Vector3(-0.12, 1.99, 0.23), Vector3(0.055, 0.065, 0.04), Color(0.06, 0.05, 0.04))
-    _add_sphere(model, "Right eye", Vector3(0.12, 1.99, 0.23), Vector3(0.055, 0.065, 0.04), Color(0.06, 0.05, 0.04))
+    _character_model = Node3D.new()
+    _character_model.name = "PolygonHero"
+    # The face and eyes are built toward local +Z; begin by facing the world -Z direction.
+    _character_model.rotation.y = PI
+    add_child(_character_model)
 
+    _add_box(_character_model, "Jacket", Vector3(0, 1.18, 0), Vector3(0.76, 0.95, 0.44), Color(0.20, 0.36, 0.62))
+    _add_box(_character_model, "Leather belt", Vector3(0, 0.88, 0), Vector3(0.79, 0.12, 0.47), Color(0.24, 0.15, 0.09))
+
+    # Pivot the legs at the hips so they swing naturally while walking or running.
+    _left_leg_pivot = Node3D.new()
+    _left_leg_pivot.position = Vector3(-0.20, 0.83, 0)
+    _character_model.add_child(_left_leg_pivot)
+    _add_box(_left_leg_pivot, "Left trouser leg", Vector3(0, -0.39, 0), Vector3(0.27, 0.78, 0.31), Color(0.25, 0.26, 0.31))
+    _add_box(_left_leg_pivot, "Left boot", Vector3(0, -0.70, 0.08), Vector3(0.32, 0.22, 0.43), Color(0.20, 0.13, 0.08))
+
+    _right_leg_pivot = Node3D.new()
+    _right_leg_pivot.position = Vector3(0.20, 0.83, 0)
+    _character_model.add_child(_right_leg_pivot)
+    _add_box(_right_leg_pivot, "Right trouser leg", Vector3(0, -0.39, 0), Vector3(0.27, 0.78, 0.31), Color(0.25, 0.26, 0.31))
+    _add_box(_right_leg_pivot, "Right boot", Vector3(0, -0.70, 0.08), Vector3(0.32, 0.22, 0.43), Color(0.20, 0.13, 0.08))
+
+    # Swing the arms opposite to the legs to give the hero a readable walk cycle.
+    _left_arm_pivot = Node3D.new()
+    _left_arm_pivot.position = Vector3(-0.51, 1.57, 0)
+    _character_model.add_child(_left_arm_pivot)
+    var left_arm := _add_box(_left_arm_pivot, "Left sleeve", Vector3(0, -0.37, 0), Vector3(0.24, 0.79, 0.29), Color(0.20, 0.36, 0.62))
+    left_arm.rotation.z = -0.1
+
+    _right_arm_pivot = Node3D.new()
+    _right_arm_pivot.position = Vector3(0.51, 1.57, 0)
+    _character_model.add_child(_right_arm_pivot)
+    var right_arm := _add_box(_right_arm_pivot, "Right sleeve", Vector3(0, -0.37, 0), Vector3(0.24, 0.79, 0.29), Color(0.20, 0.36, 0.62))
+    right_arm.rotation.z = 0.1
+
+    _add_sphere(_character_model, "Face", Vector3(0, 1.94, 0), Vector3(0.54, 0.63, 0.48), Color(0.86, 0.66, 0.50))
+    _add_sphere(_character_model, "Hair", Vector3(0, 2.15, -0.04), Vector3(0.57, 0.34, 0.53), Color(0.22, 0.14, 0.09))
+    _add_sphere(_character_model, "Left eye", Vector3(-0.12, 1.99, 0.23), Vector3(0.055, 0.065, 0.04), Color(0.06, 0.05, 0.04))
+    _add_sphere(_character_model, "Right eye", Vector3(0.12, 1.99, 0.23), Vector3(0.055, 0.065, 0.04), Color(0.06, 0.05, 0.04))
+
+
+func _set_walk_pose(swing: float) -> void:
+    if _left_leg_pivot:
+        _left_leg_pivot.rotation.x = swing
+    if _right_leg_pivot:
+        _right_leg_pivot.rotation.x = -swing
+    if _left_arm_pivot:
+        _left_arm_pivot.rotation.x = -swing * 0.55
+    if _right_arm_pivot:
+        _right_arm_pivot.rotation.x = swing * 0.55
+
+
+func _relax_walk_pose(delta: float) -> void:
+    var blend := minf(1.0, delta * 6.0)
+    if _left_leg_pivot:
+        _left_leg_pivot.rotation.x = lerpf(_left_leg_pivot.rotation.x, 0.0, blend)
+    if _right_leg_pivot:
+        _right_leg_pivot.rotation.x = lerpf(_right_leg_pivot.rotation.x, 0.0, blend)
+    if _left_arm_pivot:
+        _left_arm_pivot.rotation.x = lerpf(_left_arm_pivot.rotation.x, 0.0, blend)
+    if _right_arm_pivot:
+        _right_arm_pivot.rotation.x = lerpf(_right_arm_pivot.rotation.x, 0.0, blend)
 
 func _create_camera() -> void:
     _camera_pivot = Node3D.new()
@@ -129,7 +181,8 @@ func _configure_input() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-        rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
+        # Mouse look rotates the camera rig, not the hero body. The body turns toward movement.
+        _camera_pivot.rotation.y -= event.relative.x * MOUSE_SENSITIVITY
         _camera_pitch = clampf(_camera_pitch - event.relative.y * MOUSE_SENSITIVITY, -1.0, 0.25)
         _camera_pivot.rotation.x = _camera_pitch
     elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -141,34 +194,64 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
     _talk_cooldown = maxf(0.0, _talk_cooldown - delta)
     var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-    var forward := -global_transform.basis.z
-    var right := global_transform.basis.x
+
+    # Movement remains camera-relative, while the hero model turns independently.
+    var camera_yaw_basis := Basis(Vector3.UP, _camera_pivot.global_rotation.y)
+    var forward := -camera_yaw_basis.z
+    var right := camera_yaw_basis.x
     var direction := (right * input_vector.x + forward * -input_vector.y).normalized()
-    var speed := RUN_SPEED if Input.is_action_pressed("run") else WALK_SPEED
+
+    var is_running := Input.is_action_pressed("run")
+    var speed := RUN_SPEED if is_running else WALK_SPEED
     if direction.length() > 0.01:
         velocity.x = direction.x * speed
         velocity.z = direction.z * speed
     else:
         velocity.x = move_toward(velocity.x, 0.0, WALK_SPEED * 7.0 * delta)
         velocity.z = move_toward(velocity.z, 0.0, WALK_SPEED * 7.0 * delta)
+
     if not is_on_floor():
         velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
     elif Input.is_action_just_pressed("jump"):
         velocity.y = JUMP_VELOCITY
         _play_sound("jump")
+
     move_and_slide()
+    _update_facing_and_walk_cycle(delta, direction, input_vector.length() > 0.1, is_running)
 
     if is_on_floor() and input_vector.length() > 0.1:
         _footstep_timer -= delta
         if _footstep_timer <= 0.0:
             _play_sound("footstep")
-            _footstep_timer = 0.38 if Input.is_action_pressed("run") else 0.56
+            _footstep_timer = 0.38 if is_running else 0.56
     else:
         _footstep_timer = minf(_footstep_timer, 0.12)
 
     if Input.is_action_just_pressed("interact") and _talk_cooldown <= 0.0:
         _try_talk()
 
+
+func _update_facing_and_walk_cycle(delta: float, input_direction: Vector3, has_input: bool, is_running: bool) -> void:
+    var horizontal_velocity := Vector3(velocity.x, 0.0, velocity.z)
+    var face_direction := horizontal_velocity
+    if face_direction.length_squared() < 0.04:
+        face_direction = input_direction
+
+    var is_moving := horizontal_velocity.length() > 0.18 or has_input
+    if is_moving and face_direction.length_squared() > 0.001:
+        # The model's face points along local +Z, so this yaw faces the actual travel vector.
+        var target_yaw := atan2(face_direction.x, face_direction.z)
+        _character_model.rotation.y = lerp_angle(
+            _character_model.rotation.y,
+            target_yaw,
+            minf(1.0, BODY_TURN_SPEED * delta)
+        )
+
+        _walk_phase = fposmod(_walk_phase + delta * (13.0 if is_running else 9.5), TAU)
+        var swing_amount := 0.78 if is_running else 0.52
+        _set_walk_pose(sin(_walk_phase) * swing_amount)
+    else:
+        _relax_walk_pose(delta)
 
 func _try_talk() -> void:
     var nearest: Node3D
