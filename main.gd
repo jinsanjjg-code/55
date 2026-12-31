@@ -150,7 +150,7 @@ func _player() -> void:
 	player.add_child(player_collider)
 	hero = Person.new()
 	player.add_child(hero)
-	hero.setup(Color("2f5fa8"), Color("3a3a48"), Color("6b3a1e"), true)
+	hero.setup(Color("245aa5"), Color("39405f"), Color("a94f2e"), true)
 	pivot = Node3D.new()
 	pivot.position.y = 1.6
 	player.add_child(pivot)
