@@ -71,15 +71,27 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          & $env:GODOT_EXE --headless --editor --path . --quit
-          if ($LASTEXITCODE -ne 0) { throw "Godot project import or script validation failed with exit code $LASTEXITCODE." }
+          $logPath = Join-Path $env:RUNNER_TEMP "godot-import-validation.log"
+          & $env:GODOT_EXE --headless --editor --path . --quit *> $logPath
+          $exitCode = $LASTEXITCODE
+          $logText = Get-Content -Path $logPath -Raw
+          Get-Content -Path $logPath
+          if ($exitCode -ne 0 -or $logText -match "(?im)SCRIPT ERROR:|Parse Error:|ERROR:") {
+            throw "Godot script import reported errors (exit code $exitCode)."
+          }
 
       - name: Run headless scene smoke test
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          & $env:GODOT_EXE --headless --path . --quit-after 3
-          if ($LASTEXITCODE -ne 0) { throw "Headless scene smoke test failed with exit code $LASTEXITCODE." }
+          $logPath = Join-Path $env:RUNNER_TEMP "godot-scene-smoke-test.log"
+          & $env:GODOT_EXE --headless --path . --quit-after 120 *> $logPath
+          $exitCode = $LASTEXITCODE
+          $logText = Get-Content -Path $logPath -Raw
+          Get-Content -Path $logPath
+          if ($exitCode -ne 0 -or $logText -match "(?im)SCRIPT ERROR:|Parse Error:|ERROR:") {
+            throw "Godot headless scene test reported errors (exit code $exitCode)."
+          }
 
       - name: Export Windows x64 executable
         shell: pwsh
