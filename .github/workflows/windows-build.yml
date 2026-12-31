@@ -197,6 +197,10 @@ jobs:
           if ($exitCode -ne 0 -or $logText -match "(?im)SCRIPT ERROR:|Parse Error:|ERROR:") {
             throw "Godot script import reported errors (exit code $exitCode)."
           }
+          if ($logText -match "OPL3EXT: library init entered") {
+            throw "The runtime-only OPL3 extension was unexpectedly loaded in the editor UI; check exclude_tags = editor_hint."
+          }
+          Write-Host "GODOT EDITOR IMPORT PASSED: runtime OPL3 extension remained unloaded in editor UI."
 
       - name: Run headless scene smoke test
         shell: pwsh
