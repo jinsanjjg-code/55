@@ -1,6 +1,7 @@
 extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const WORLD_EFFECTS_SCRIPT = preload("res://scripts/world_effects.gd")
 
 var _dialog_label: Label
 var _dialog_timer := 0.0
@@ -16,6 +17,7 @@ func _ready() -> void:
     _build_villagers()
     _build_player()
     _build_hud()
+    _build_world_effects()
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -23,7 +25,14 @@ func _process(delta: float) -> void:
     if _dialog_timer > 0.0:
         _dialog_timer -= delta
         if _dialog_timer <= 0.0 and _dialog_label:
-            _dialog_label.text = "WASD / arrows: move    Mouse: look    Shift: run    Space: jump    E: talk"
+            _dialog_label.text = "WASD: move    Mouse: look    Shift: run    Space: jump    E: talk    Esc: weather cursor"
+
+
+func _build_world_effects() -> void:
+    var effects := Node3D.new()
+    effects.name = "WorldEffects"
+    effects.set_script(WORLD_EFFECTS_SCRIPT)
+    add_child(effects)
 
 
 func show_dialog(speaker: String, message: String) -> void:
@@ -278,9 +287,9 @@ func _build_trees_and_gardens() -> void:
     var greens := [Color(0.20, 0.43, 0.22), Color(0.28, 0.51, 0.25), Color(0.38, 0.55, 0.24), Color(0.18, 0.38, 0.29)]
     var positions := [
         Vector3(-23, 0, -20), Vector3(-25, 0, -7), Vector3(-22, 0, 17),
-        Vector3(-21, 0, 28), Vector3(23, 0, -23), Vector3(25, 0, -5),
-        Vector3(22, 0, 20), Vector3(26, 0, 30), Vector3(-4, 0, -34),
-        Vector3(8, 0, -34), Vector3(-31, 0, 2), Vector3(31, 0, 8)
+        Vector3(-21, 0, 28), Vector3(38, 0, -23), Vector3(39, 0, -5),
+        Vector3(38, 0, 20), Vector3(40, 0, 30), Vector3(-4, 0, -34),
+        Vector3(8, 0, -34), Vector3(-31, 0, 2), Vector3(39, 0, 8)
     ]
     for i in range(positions.size()):
         _add_tree(positions[i], greens[i % greens.size()], 0.85 + float(i % 4) * 0.12)
