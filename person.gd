@@ -1,5 +1,6 @@
 extends Node3D
 # Shared Kasumi-inspired anime humanoid for the player and every human NPC.
+# Build-10 baseline: preserve the existing CharacterBody3D and vehicle-facing APIs.
 # Keeps the four-pivot animation contract used by walking and vehicle controllers.
 
 const Poly = preload("res://poly.gd")
