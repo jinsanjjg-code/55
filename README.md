@@ -38,7 +38,7 @@ The river surface is an animated spatial shader. Rain, snow, mist, and spray are
 
 ## Windows build
 
-The project builds **Windows x64 only** using the GitHub-hosted `windows-latest` runner.
+The project builds **Windows x64 only** using the GitHub-hosted `windows-latest` runner. CI fails on script/runtime errors in the import log or a 120-frame headless scene launch before export; successful packaging alone is not treated as proof that the main scene loaded.
 
 Every push to `main` starts `.github/workflows/windows-build.yml`. The workflow downloads the official Godot 4.8 stable console build and Windows export templates, caches both in `.ci/godot`, validates/imports the project, runs a headless scene smoke test, exports the Windows executable, and uploads the output as the `PolygonVillageRPG-Windows-x64` workflow artifact.
 

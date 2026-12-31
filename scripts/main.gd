@@ -179,8 +179,9 @@ func _build_roads() -> void:
 
     var stone_color := Color(0.70, 0.65, 0.52)
     for i in range(-14, 15):
-        for side in [-1.0, 1.0]:
-            var x := side * (1.0 + float((i * 7) % 3) * 0.22)
+        for side_index in range(2):
+            var side: float = -1.0 if side_index == 0 else 1.0
+            var x: float = side * (1.0 + float((i * 7) % 3) * 0.22)
             _box(self, "Road flagstone", Vector3(x, 0.055, float(i) * 2.25), Vector3(0.72, 0.07, 0.82), stone_color)
     for i in range(-8, 9):
         _box(self, "Square paving stone", Vector3(float(i) * 2.25, 0.065, -2.2), Vector3(0.86, 0.07, 0.64), Color(0.72, 0.66, 0.54))
@@ -209,7 +210,8 @@ func _build_house(house_name: String, center: Vector3, wall_color: Color, roof_c
     _box(house, "Front door", Vector3(0, 1.08, 2.755), Vector3(1.1, 2.12, 0.12), Color(0.28, 0.16, 0.10))
     _sphere(house, "Door handle", Vector3(0.36, 1.12, 2.84), Vector3(0.09, 0.09, 0.06), Color(0.88, 0.68, 0.25))
 
-    for x in [-1.85, 1.85]:
+    for window_index in range(2):
+        var x: float = -1.85 if window_index == 0 else 1.85
         _box(house, "Window frame", Vector3(x, 1.98, 2.76), Vector3(1.18, 1.15, 0.13), trim_color)
         _box(house, "Window glass", Vector3(x, 1.98, 2.84), Vector3(0.92, 0.89, 0.06), Color(0.30, 0.58, 0.68))
         _box(house, "Window crossbar", Vector3(x, 1.98, 2.89), Vector3(0.07, 0.92, 0.04), trim_color)
@@ -239,8 +241,10 @@ func _build_market_stall(center: Vector3) -> void:
     stall.name = "MarketStall"
     stall.position = center
     add_child(stall)
-    for x in [-1.5, 1.5]:
-        for z in [-1.1, 1.1]:
+    for x_index in range(2):
+        var x: float = -1.5 if x_index == 0 else 1.5
+        for z_index in range(2):
+            var z: float = -1.1 if z_index == 0 else 1.1
             _box(stall, "Timber post", Vector3(x, 1.4, z), Vector3(0.16, 2.8, 0.16), Color(0.32, 0.20, 0.12))
     _box(stall, "Market counter", Vector3(0, 0.9, 0), Vector3(3.35, 0.25, 1.2), Color(0.47, 0.29, 0.16))
     _box(stall, "Canvas awning", Vector3(0, 2.8, 0), Vector3(3.7, 0.18, 2.9), Color(0.76, 0.39, 0.28))
@@ -306,13 +310,15 @@ func _build_trees_and_gardens() -> void:
 
 
 func _build_furniture() -> void:
-    for x in [-5.0, 5.0]:
+    for bench_index in range(2):
+        var x: float = -5.0 if bench_index == 0 else 5.0
         var bench := Node3D.new()
         bench.position = Vector3(x, 0, 5.6)
         add_child(bench)
         _box(bench, "Bench seat", Vector3(0, 0.62, 0), Vector3(2.1, 0.18, 0.58), Color(0.42, 0.27, 0.15))
         _box(bench, "Bench back", Vector3(0, 1.1, -0.24), Vector3(2.1, 0.85, 0.15), Color(0.48, 0.31, 0.17))
-        for side in [-0.75, 0.75]:
+        for leg_index in range(2):
+            var side: float = -0.75 if leg_index == 0 else 0.75
             _box(bench, "Bench leg", Vector3(side, 0.3, 0), Vector3(0.16, 0.62, 0.45), Color(0.29, 0.19, 0.12))
 
     # A static stone well: the project has no fluid or particle simulation.

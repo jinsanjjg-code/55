@@ -620,8 +620,10 @@ func _build_bridge() -> void:
         plank.material_override = material
         bridge.add_child(plank)
 
-    for side in [-1.0, 1.0]:
-        for x in [-4.5, 0.0, 4.5]:
+    for side_index in range(2):
+        var side: float = -1.0 if side_index == 0 else 1.0
+        for post_index in range(3):
+            var x: float = -4.5 + float(post_index) * 4.5
             var post := MeshInstance3D.new()
             post.name = "BridgeRailPost"
             var post_mesh := BoxMesh.new()
