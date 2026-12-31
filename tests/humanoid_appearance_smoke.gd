@@ -36,10 +36,10 @@ func _run() -> void:
 		_fail("player model mesh or animation pivots are incomplete")
 		return
 	var residents: Array = world.get("npcs")
-	if residents.size() != 6:
-		_fail("expected six starting human NPCs, got %d" % residents.size())
+	if residents.size() != 7:
+		_fail("expected six starting residents plus Cassandra, got %d" % residents.size())
 		return
-	for index in residents.size():
+	for index in 6:
 		var resident: Dictionary = residents[index]
 		var model: Node3D = resident.get("model")
 		if model == null:
@@ -54,7 +54,18 @@ func _run() -> void:
 		if (model.get("limbs") as Array).size() != 4 or _count_meshes(model) < 5:
 			_fail("resident %d is missing meshes or animation pivots" % index)
 			return
-	print("HUMANOID_APPEARANCE_PASS: player plus all six starting NPCs use the shared Kasumi-inspired style with role variants and four animation pivots")
+	var cassandra_found := false
+	for resident in residents:
+		if int(resident.get("mapledb_id", 0)) == 9010010:
+			cassandra_found = true
+			var cassandra_model: Node3D = resident.get("model")
+			if cassandra_model == null or (cassandra_model.get("limbs") as Array).size() != 4:
+				_fail("MapleDB Cassandra NPC model is incomplete")
+				return
+	if not cassandra_found:
+		_fail("MapleDB Cassandra NPC was not created")
+		return
+	print("HUMANOID_APPEARANCE_PASS: player, six base NPCs and MapleDB Cassandra all use the shared anime humanoid system")
 	world.queue_free()
 	await process_frame
 	quit(0)
