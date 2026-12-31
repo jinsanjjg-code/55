@@ -95,11 +95,49 @@ jobs:
           restore-keys: |
             godot-cpp-4.4-opl3-editor-windows-x64-
 
+      - name: Restore pinned godot-cpp source cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci/godot-cpp-src
+          key: godot-cpp-source-b0e3b1e4b78a606f48d162898afb5eeda533d2a9
+
+      - name: Ensure pinned godot-cpp source checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sourceRoot = Join-Path $env:GITHUB_WORKSPACE ".ci/godot-cpp-src"
+          $pinnedRevision = "b0e3b1e4b78a606f48d162898afb5eeda533d2a9"
+          if (-not (Test-Path (Join-Path $sourceRoot ".git"))) {
+            if (Test-Path $sourceRoot) { Remove-Item $sourceRoot -Recurse -Force }
+            New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null
+            git -C $sourceRoot init
+            if ($LASTEXITCODE -ne 0) { throw "Could not initialize the godot-cpp source cache." }
+            git -C $sourceRoot remote add origin https://github.com/godotengine/godot-cpp.git
+            if ($LASTEXITCODE -ne 0) { throw "Could not configure the godot-cpp source remote." }
+          }
+          $currentRevision = (git -C $sourceRoot rev-parse HEAD 2>$null)
+          if ($currentRevision -ne $pinnedRevision) {
+            git -C $sourceRoot fetch --depth 1 origin $pinnedRevision
+            if ($LASTEXITCODE -ne 0) { throw "Could not fetch the pinned godot-cpp revision." }
+            git -C $sourceRoot checkout --detach FETCH_HEAD
+            if ($LASTEXITCODE -ne 0) { throw "Could not check out the pinned godot-cpp revision." }
+          }
+          $verifiedRevision = (git -C $sourceRoot rev-parse HEAD)
+          if ($verifiedRevision -ne $pinnedRevision) { throw "godot-cpp source revision mismatch: $verifiedRevision" }
+          Write-Host "Using pinned godot-cpp source: $verifiedRevision"
+
+      - name: Save pinned godot-cpp source cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ci/godot-cpp-src
+          key: godot-cpp-source-b0e3b1e4b78a606f48d162898afb5eeda533d2a9
+
       - name: Build Nuked OPL3 Windows x64 debug GDExtension
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          cmake -S addons/opl3/native -B .ci/opl3-build-debug -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=template_debug -DOPL3_VARIANT=debug "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/godot-cpp"
+          cmake -S addons/opl3/native -B .ci/opl3-build-debug -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=template_debug -DOPL3_VARIANT=debug "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/opl3-build-debug/fetchcontent" "-DFETCHCONTENT_SOURCE_DIR_GODOT-CPP=$env:GITHUB_WORKSPACE/.ci/godot-cpp-src"
           if ($LASTEXITCODE -ne 0) { throw "CMake configure for the debug OPL3 GDExtension failed." }
           cmake --build .ci/opl3-build-debug --config Release --parallel 2
           if ($LASTEXITCODE -ne 0) { throw "Building the debug OPL3 GDExtension failed." }
@@ -107,11 +145,18 @@ jobs:
           if (-not (Test-Path $debugDll)) { throw "Debug GDExtension DLL is missing: $debugDll" }
           Get-Item $debugDll | Select-Object Name, Length
 
+      - name: Save OPL3 debug build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ci/opl3-build-debug
+          key: godot-cpp-4.4-opl3-debug-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+
       - name: Build Nuked OPL3 Windows x64 editor GDExtension
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          cmake -S addons/opl3/native -B .ci/opl3-build-editor -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=editor -DOPL3_VARIANT=editor "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/godot-cpp"
+          cmake -S addons/opl3/native -B .ci/opl3-build-editor -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=editor -DOPL3_VARIANT=editor "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/opl3-build-editor/fetchcontent" "-DFETCHCONTENT_SOURCE_DIR_GODOT-CPP=$env:GITHUB_WORKSPACE/.ci/godot-cpp-src"
           if ($LASTEXITCODE -ne 0) { throw "CMake configure for the editor OPL3 GDExtension failed." }
           cmake --build .ci/opl3-build-editor --config Release --parallel 2
           if ($LASTEXITCODE -ne 0) { throw "Building the editor OPL3 GDExtension failed." }
@@ -119,11 +164,18 @@ jobs:
           if (-not (Test-Path $editorDll)) { throw "Editor GDExtension DLL is missing: $editorDll" }
           Get-Item $editorDll | Select-Object Name, Length
 
+      - name: Save OPL3 editor build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ci/opl3-build-editor
+          key: godot-cpp-4.4-opl3-editor-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+
       - name: Build Nuked OPL3 Windows x64 release GDExtension
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          cmake -S addons/opl3/native -B .ci/opl3-build -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=template_release -DOPL3_VARIANT=release "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/godot-cpp"
+          cmake -S addons/opl3/native -B .ci/opl3-build -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=template_release -DOPL3_VARIANT=release "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/godot-cpp" "-DFETCHCONTENT_SOURCE_DIR_GODOT-CPP=$env:GITHUB_WORKSPACE/.ci/godot-cpp-src"
           if ($LASTEXITCODE -ne 0) { throw "CMake configure for the release OPL3 GDExtension failed." }
           cmake --build .ci/opl3-build --config Release --parallel 2
           if ($LASTEXITCODE -ne 0) { throw "Building the release OPL3 GDExtension failed." }
@@ -139,20 +191,6 @@ jobs:
             .ci/godot-cpp
             .ci/opl3-build
           key: godot-cpp-4.4-opl3-release-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
-
-      - name: Save OPL3 debug build cache
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: .ci/opl3-build-debug
-          key: godot-cpp-4.4-opl3-debug-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
-
-      - name: Save OPL3 editor build cache
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: .ci/opl3-build-editor
-          key: godot-cpp-4.4-opl3-editor-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
 
       - name: Verify three independent OPL3 chips generate stereo PCM
         shell: pwsh
