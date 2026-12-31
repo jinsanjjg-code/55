@@ -7,8 +7,7 @@ reloadable = false
 exclude_tags = PackedStringArray("editor_hint")
 
 [libraries]
-# Godot's editor and release export use the same template_release ABI.
+# Godot editor builds include debug features; godot-cpp template_debug is editor-compatible.
 windows.editor.debug.x86_64 = "res://addons/opl3/bin/opl3_gdextension_debug.dll"
-windows.editor.x86_64 = "res://addons/opl3/bin/opl3_gdextension_release.dll"
 windows.debug.x86_64 = "res://addons/opl3/bin/opl3_gdextension_debug.dll"
 windows.release.x86_64 = "res://addons/opl3/bin/opl3_gdextension_release.dll"
