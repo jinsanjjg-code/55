@@ -53,6 +53,8 @@ on:
       - '**/*.ttf'
       - '*.otf'
       - '**/*.otf'
+      - '*.json'
+      - '**/*.json'
       - 'project.godot'
       - 'export_presets.cfg'
       - 'native/**'
