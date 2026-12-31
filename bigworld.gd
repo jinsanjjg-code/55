@@ -258,6 +258,30 @@ func _decorate(root: Node3D, body: StaticBody3D, key: Vector2i, o: Vector2) -> v
 				if b < -0.25:
 					Poly.box(st, q + Vector3(0, 0.45, 0), Vector3.ONE * 0.16, Color.from_hsv(r.randf(), 0.65, 1.0))
 	Poly.node(st, root)
+	# A real 3D Valley shelter is streamed with this one forest chunk only.
+	if key == Vector2i(-3, 2):
+		var camp_path = "res://assets/environment/leanto_camp.glb"
+		if ResourceLoader.exists(camp_path):
+			var camp_scene := load(camp_path) as PackedScene
+			if camp_scene != null:
+				var camp := camp_scene.instantiate() as Node3D
+				if camp != null:
+					camp.name = "Leanto_Camp"
+					var camp_x = o.x + CHUNK * 0.5
+					var camp_z = o.y + CHUNK * 0.5
+					var camp_ground = height(camp_x, camp_z)
+					camp.position = Vector3(camp_x, camp_ground, camp_z) - root.position
+					camp.scale = Vector3.ONE * 0.72
+					root.add_child(camp)
+					var camp_label := Label3D.new()
+					camp_label.name = "CampLabel"
+					camp_label.text = "숲속 야영지"
+					camp_label.font = _font()
+					camp_label.font_size = 46
+					camp_label.position = camp.position + Vector3(0, 4.7, 0)
+					camp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+					camp_label.outline_size = 8
+					root.add_child(camp_label)
 	# 밀고 굴릴 수 있는 물리 물체: 상자와 바위
 	for i in 3:
 		var p = Vector3(o.x + r.randf() * CHUNK, 0, o.y + r.randf() * CHUNK)
@@ -461,7 +485,18 @@ func _settlement_npc(root: Node3D, site_pos: Vector2, local_pos: Vector2, npc_na
 	root.add_child(body)
 	var model = Person.new()
 	body.add_child(model)
-	model.setup(shirt, Color("403b36"), Color("6e4a2b"))
+	var imported_female_npcs = [
+		"촌장 미라",
+		"여관 주인 하나",
+		"잡화상 은비",
+		"약초꾼 지나",
+		"여관 주인 마레",
+		"귀족 영애 엘리",
+		"항구 촌장 에다"
+	]
+	var wants_imported_model = npc_name in imported_female_npcs
+	model.setup(shirt, Color("403b36"), Color("6e4a2b"), false, "modele_ze" if wants_imported_model else "")
+	var uses_static_import = str(model.get_meta("external_asset", "")) == "MODELO_ZE"
 	var tag = Label3D.new()
 	tag.text = npc_name
 	tag.font = _font()
@@ -477,7 +512,9 @@ func _settlement_npc(root: Node3D, site_pos: Vector2, local_pos: Vector2, npc_na
 		"line": line,
 		"home": body.global_position,
 		"target": body.global_position,
-		"wait": rng.randf_range(2.0, 7.0)
+		"wait": rng.randf_range(2.0, 7.0),
+		"static_visual": uses_static_import,
+		"visual_asset": str(model.get_meta("external_asset", "procedural"))
 	}
 	for key in extras.keys():
 		record[key] = extras[key]

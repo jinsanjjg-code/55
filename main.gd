@@ -718,7 +718,8 @@ func _physics_process(delta: float) -> void:
 		var model: Node3D = n.model
 		var to: Vector3 = n.target - body.global_position
 		var stop = active_vehicle == null and body.global_position.distance_to(player.global_position) < 2.6
-		var moving = to.length() > 0.2 and not stop and active_vehicle == null
+		var static_visual = bool(n.get("static_visual", false))
+		var moving = not static_visual and to.length() > 0.2 and not stop and active_vehicle == null
 		if moving:
 			var travel = to.normalized()
 			body.velocity.x = travel.x * 1.3
@@ -730,7 +731,7 @@ func _physics_process(delta: float) -> void:
 			if stop:
 				var facing: Vector3 = player.global_position - body.global_position
 				body.rotation.y = lerp_angle(body.rotation.y, atan2(-facing.x, -facing.z), 0.15)
-			else:
+			elif not static_visual:
 				n.wait -= delta
 				if n.wait <= 0.0:
 					n.wait = rng.randf_range(2.0, 6.0)

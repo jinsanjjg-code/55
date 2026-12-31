@@ -111,6 +111,9 @@ jobs:
           printf '%s\n' '[configuration]' 'entry_symbol="opl_init"' 'compatibility_minimum="4.4"' '' '[libraries]' 'linux.x86_64="res://bin/opl.linux.template_debug.x86_64.so"' 'windows.x86_64="res://bin/opl.windows.template_release.x86_64.dll"' > opl.gdextension
           mkdir -p .godot
           echo 'res://opl.gdextension' > .godot/extension_list.cfg
+      - name: Download selected 3D Valley CC0 assets
+        shell: bash
+        run: bash tools/download_3dvalley_assets.sh
       - name: Test and export
         shell: bash
         run: |

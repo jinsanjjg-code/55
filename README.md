@@ -44,7 +44,10 @@ Godot 4.4.1 Windows용 고품질 3D 오픈월드 RPG. Forward+ 렌더링, 4x MSA
 - 보트와 물에 빠진 동적 물체에는 강·바다의 수면을 기준으로 부력과 유체 저항이 적용된다.
 - 플레이어와 NPC는 경사·바닥 스냅·충돌을 사용하는 CharacterBody3D이며, 성인 인체 기준 약 1.82m와 7.5등신 비율, 부드러운 고해상도 메시, 눈·코·입·귀·의상 세부 형상 및 관절형 상·하체를 사용한다. 어린이 NPC는 같은 인체 비율을 유지하면서 전체 크기만 줄인다.
 - 그래픽은 Windows 고사양 GPU를 대상으로 Forward+ 렌더러, 4x MSAA, SSAO, 128단계 하늘 조도맵, 거리별 지형 LOD와 스무스 노멀을 사용한다.
-- 외부 고해상도 GLB 건물·NPC 팩은 아직 포함하지 않았다. 라이선스가 확인된 3D Valley 모델을 선별해 assets 폴더에 추가하는 다음 교체 단계에서 기존 상호작용·충돌·애니메이션 연결을 유지한다.
+- 주요 여성 NPC(촌장 미라, 여관·상점 주인, 약초꾼, 귀족 영애, 항구 촌장)는 3D Valley의 MODELO_ZE GLB 인체 모델을 사용한다. 원본 메시 높이를 게임 기준 1.82m로 정규화하고 의상 색을 역할별로 적용한다. 이 원본 모델은 정적 A-pose이며 리깅/애니메이션이 없으므로 해당 NPC는 제자리에서 대화·퀘스트·상점 상호작용을 하고, 나머지 주민은 기존 관절형 애니메이션을 유지한다.
+- 숲의 지정 스트리밍 청크에 3D Valley의 Leanto_B 야영 오두막 모델을 배치한다. 청크가 로드될 때만 생성되며 청크 해제와 함께 사라진다.
+- Windows 빌드 러너는 Godot 가져오기 전에 `tools/download_3dvalley_assets.sh`로 위 두 CC0 GLB만 내려받고 GLB 서명과 파일 크기를 검사한다. 같은 스크립트는 로컬 개발 환경에서도 실행할 수 있다.
+- 에셋 출처: MODELO_ZE — byzmod3d, [OpenGameArt 원본](https://opengameart.org/content/low-poly-female-girl); Leanto_B — chilly_durango, [Retro Industrial PSX 3D assets](https://chilly-durango.itch.io/3dretroshacks). 두 라이브러리 항목은 3D Valley에서 CC0로 제공된다.
 
 ## 문서
 - [개발 저장소 및 작업 범위 규칙](DEVELOPMENT_RULES.md) — 모든 작업은 `jinsanjjg-code/55`에서만 수행

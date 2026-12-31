@@ -3,6 +3,7 @@ extends Node3D
 # Adult visual height: 1.82 m (~7.5 heads), with articulated limbs for walking and vehicles.
 
 const HUMAN_HEIGHT := 1.82
+const MODELO_ZE_PATH := "res://assets/characters/modele_ze.glb"
 const SPHERE_RADIAL_SEGMENTS := 32
 const SPHERE_RINGS := 20
 const LIMB_RADIAL_SEGMENTS := 20
@@ -86,7 +87,52 @@ func _make_arm(side: float, shirt: Material, skin: Material) -> void:
 	limbs.append(shoulder)
 	lower_limbs.append(elbow)
 
-func setup(shirt: Color, pants: Color, hair: Color, hero := false) -> void:
+func _apply_imported_palette(node: Node, shirt: Color, pants: Color, hair: Color) -> void:
+	if node is MeshInstance3D and node.mesh != null:
+		var mesh_instance := node as MeshInstance3D
+		for surface_index in mesh_instance.mesh.get_surface_count():
+			var active_material = mesh_instance.get_active_material(surface_index)
+			if not active_material is StandardMaterial3D:
+				continue
+			var material_name = str(active_material.resource_name).to_upper()
+			var replacement_color: Color = active_material.albedo_color
+			if material_name.contains("CAMISA"):
+				replacement_color = shirt
+			elif material_name.contains("CALCA"):
+				replacement_color = pants
+			elif material_name.contains("CABELO"):
+				replacement_color = hair
+			else:
+				continue
+			var material_copy := active_material.duplicate() as StandardMaterial3D
+			material_copy.albedo_color = replacement_color
+			mesh_instance.set_surface_override_material(surface_index, material_copy)
+	for child in node.get_children():
+		_apply_imported_palette(child, shirt, pants, hair)
+
+func _try_imported_human(shirt: Color, pants: Color, hair: Color) -> bool:
+	if not ResourceLoader.exists(MODELO_ZE_PATH):
+		return false
+	var packed := load(MODELO_ZE_PATH) as PackedScene
+	if packed == null:
+		push_warning("3D Valley MODELO_ZE could not be loaded; using procedural humanoid.")
+		return false
+	var imported := packed.instantiate() as Node3D
+	if imported == null:
+		push_warning("3D Valley MODELO_ZE has no Node3D root; using procedural humanoid.")
+		return false
+	imported.name = "3DValley_MODELO_ZE"
+	# Source mesh measured 1.7336 m; normalize to the game's 1.82 m human scale.
+	imported.scale = Vector3.ONE * (HUMAN_HEIGHT / 1.7336)
+	add_child(imported)
+	_apply_imported_palette(imported, shirt, pants, hair)
+	set_meta("human_height", HUMAN_HEIGHT)
+	set_meta("body_proportion", "approximately 7.5 heads")
+	set_meta("visual_style", "3D Valley imported adult female")
+	set_meta("external_asset", "MODELO_ZE")
+	return true
+
+func setup(shirt: Color, pants: Color, hair: Color, hero := false, asset_kind := "") -> void:
 	limbs.clear()
 	lower_limbs.clear()
 	_sphere_mesh = SphereMesh.new()
@@ -94,6 +140,8 @@ func setup(shirt: Color, pants: Color, hair: Color, hero := false) -> void:
 	_sphere_mesh.height = 1.0
 	_sphere_mesh.radial_segments = SPHERE_RADIAL_SEGMENTS
 	_sphere_mesh.rings = SPHERE_RINGS
+	if asset_kind == "modele_ze" and _try_imported_human(shirt, pants, hair):
+		return
 
 	var skin_color = Color("e6b18d")
 	var skin = _material(skin_color, 0.68)

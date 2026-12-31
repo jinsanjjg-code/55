@@ -94,9 +94,26 @@ func _run() -> void:
 	if not _require(not villager.is_empty(), "starting village human NPC is missing"):
 		return
 	var villager_model: Node3D = villager.get("model")
-	if not _require(_count_meshes(villager_model) >= 32, "settlement NPC did not use the high-detail human model"):
+	if not _require(str(villager_model.get_meta("external_asset", "")) == "MODELO_ZE", "3D Valley MODELO_ZE was not applied to the village elder"):
 		return
-	if not _require(is_equal_approx(float(villager_model.get_meta("human_height", 0.0)), 1.82), "settlement NPC is not adult human scale"):
+	if not _require(_count_meshes(villager_model) >= 3, "imported MODELO_ZE meshes are missing"):
+		return
+	if not _require(is_equal_approx(float(villager_model.get_meta("human_height", 0.0)), 1.82), "imported female NPC is not normalized to adult human scale"):
+		return
+	if not _require(bool(villager.get("static_visual", false)), "static MODELO_ZE NPC movement guard is missing"):
+		return
+	var animated_npc = _find_npc(world, "대장장이 토무")
+	if not _require(not animated_npc.is_empty(), "articulated blacksmith NPC is missing"):
+		return
+	var animated_model: Node3D = animated_npc.get("model")
+	var animated_limbs: Array = animated_model.get("limbs")
+	if not _require(animated_limbs.size() == 4 and not bool(animated_npc.get("static_visual", false)), "procedural NPCs no longer retain articulated animation"):
+		return
+	# Force the forest chunk that contains the downloaded 3D Valley lean-to.
+	world.call("_chunk", Vector2i(-3, 2))
+	var chunks: Dictionary = world.get("chunks")
+	var camp_chunk: Node3D = chunks.get(Vector2i(-3, 2))
+	if not _require(camp_chunk != null and camp_chunk.get_node_or_null("Leanto_Camp") != null, "3D Valley Leanto_B campsite was not streamed into the forest"):
 		return
 	if not _require(world.get("harbor_water") != null, "harbor water plane was not created"):
 		return
@@ -142,7 +159,7 @@ func _run() -> void:
 	if not _require(int(save.get_value("progress", "gold", -1)) == int(world.get("gold")), "saved gold does not match runtime gold"):
 		return
 
-	print("SETTLEMENT_SMOKE_PASS: high-detail 7.5-head humanoids, city, villages, 40+ NPCs, shops, 4 quests, harbor buoyancy and save data")
+	print("SETTLEMENT_SMOKE_PASS: 3D Valley MODELO_ZE, Leanto_B forest camp, articulated NPCs, city, villages, 40+ NPCs, shops, 4 quests, harbor buoyancy and save data")
 	world.queue_free()
 	await process_frame
 	quit(0)
