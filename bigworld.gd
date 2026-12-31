@@ -91,6 +91,7 @@ func _ready() -> void:
 		for z in range(-1, 2):
 			_chunk(Vector2i(x, z))
 	var layer = CanvasLayer.new()
+	layer.transform = Transform2D(Vector2(0.25, 0.0), Vector2(0.0, 0.25), Vector2.ZERO)
 	add_child(layer)
 	place = Label.new()
 	place.add_theme_font_override("font", _font())

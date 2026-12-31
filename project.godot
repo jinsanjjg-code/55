@@ -5,10 +5,13 @@ config/name="Poly Village RPG"
 run/main_scene="res://main.tscn"
 
 [display]
-window/size/viewport_width=1280
-window/size/viewport_height=720
-window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
+window/size/viewport_width=320
+window/size/viewport_height=180
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+window/stretch/scale_mode="integer"
 
 [physics]
 3d/default_gravity=9.8
@@ -20,4 +23,6 @@ common/max_physics_steps_per_frame=8
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
-anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/msaa_3d=0
+anti_aliasing/quality/screen_space_aa=0
+textures/canvas_textures/default_texture_filter=0

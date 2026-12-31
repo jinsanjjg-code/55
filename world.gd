@@ -189,6 +189,7 @@ func _particles() -> void:
 
 func _weather_ui() -> void:
 	var layer = CanvasLayer.new()
+	layer.transform = Transform2D(Vector2(0.25, 0.0), Vector2(0.0, 0.25), Vector2.ZERO)
 	add_child(layer)
 	var box = VBoxContainer.new()
 	layer.add_child(box)

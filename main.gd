@@ -47,6 +47,22 @@ func _ready() -> void:
 	_player()
 	_villagers()
 	_ui()
+	_pixel_post_process()
+
+
+func _pixel_post_process() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "PixelPostProcess"
+	layer.layer = 100
+	add_child(layer)
+	var palette := ColorRect.new()
+	palette.name = "Palette"
+	palette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	palette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var material := ShaderMaterial.new()
+	material.shader = load("res://pixel_post.gdshader")
+	palette.material = material
+	layer.add_child(palette)
 
 func _sky() -> void:
 	pass
@@ -191,6 +207,7 @@ func _font() -> Font:
 
 func _ui() -> void:
 	var layer = CanvasLayer.new()
+	layer.transform = Transform2D(Vector2(0.25, 0.0), Vector2(0.0, 0.25), Vector2.ZERO)
 	add_child(layer)
 	var font = _font()
 	var help = Label.new()

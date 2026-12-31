@@ -116,6 +116,7 @@ jobs:
         run: |
           ~/godot/godot --headless --path . --import 2>&1 | tee build.log
           ~/godot/godot --headless --path . --quit-after 180 2>&1 | tee -a build.log
+          ~/godot/godot --headless --path . --script res://tests/pixel_style_smoke.gd 2>&1 | tee -a build.log
           if grep -E "SCRIPT ERROR|Parse Error|^ERROR" build.log; then exit 1; fi
           grep "OPL3 ok" build.log
           mkdir -p build
