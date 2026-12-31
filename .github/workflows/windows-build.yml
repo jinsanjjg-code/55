@@ -69,33 +69,37 @@ jobs:
 
       # Release and debug/template_debug are distinct godot-cpp ABIs. Keep separate build trees.
       - name: Restore godot-cpp and OPL3 release build cache
+        id: restore-opl3-release
         uses: actions/cache/restore@v4
         with:
           path: |
             .ci/godot-cpp
             .ci/opl3-build
-          key: godot-cpp-4.4-opl3-release-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+          key: godot-cpp-4.4-opl3-release-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
           restore-keys: |
             godot-cpp-4.4-opl3-windows-x64-
             godot-cpp-4.4-opl3-release-windows-x64-
 
       - name: Restore OPL3 debug build cache
+        id: restore-opl3-debug
         uses: actions/cache/restore@v4
         with:
           path: .ci/opl3-build-debug
-          key: godot-cpp-4.4-opl3-debug-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+          key: godot-cpp-4.4-opl3-debug-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
           restore-keys: |
             godot-cpp-4.4-opl3-debug-windows-x64-
 
       - name: Restore OPL3 editor build cache
+        id: restore-opl3-editor
         uses: actions/cache/restore@v4
         with:
           path: .ci/opl3-build-editor
-          key: godot-cpp-4.4-opl3-editor-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+          key: godot-cpp-4.4-opl3-editor-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
           restore-keys: |
             godot-cpp-4.4-opl3-editor-windows-x64-
 
       - name: Restore pinned godot-cpp source cache
+        id: restore-godotcpp-source
         uses: actions/cache/restore@v4
         with:
           path: .ci/godot-cpp-src
@@ -127,7 +131,7 @@ jobs:
           Write-Host "Using pinned godot-cpp source: $verifiedRevision"
 
       - name: Save pinned godot-cpp source cache
-        if: always()
+        if: always() && steps.restore-godotcpp-source.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .ci/godot-cpp-src
@@ -146,11 +150,11 @@ jobs:
           Get-Item $debugDll | Select-Object Name, Length
 
       - name: Save OPL3 debug build cache
-        if: always()
+        if: always() && steps.restore-opl3-debug.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .ci/opl3-build-debug
-          key: godot-cpp-4.4-opl3-debug-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+          key: godot-cpp-4.4-opl3-debug-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
 
       - name: Build Nuked OPL3 Windows x64 editor GDExtension
         shell: pwsh
@@ -165,11 +169,11 @@ jobs:
           Get-Item $editorDll | Select-Object Name, Length
 
       - name: Save OPL3 editor build cache
-        if: always()
+        if: always() && steps.restore-opl3-editor.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .ci/opl3-build-editor
-          key: godot-cpp-4.4-opl3-editor-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+          key: godot-cpp-4.4-opl3-editor-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
 
       - name: Build Nuked OPL3 Windows x64 release GDExtension
         shell: pwsh
@@ -184,13 +188,13 @@ jobs:
           Get-Item $releaseDll | Select-Object Name, Length
 
       - name: Save godot-cpp and OPL3 release build cache
-        if: always()
+        if: always() && steps.restore-opl3-release.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             .ci/godot-cpp
             .ci/opl3-build
-          key: godot-cpp-4.4-opl3-release-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+          key: godot-cpp-4.4-opl3-release-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
 
       - name: Verify three independent OPL3 chips generate stereo PCM
         shell: pwsh
