@@ -120,6 +120,7 @@ jobs:
           ~/godot/godot --headless --path . --quit-after 180 2>&1 | tee -a build.log
           ~/godot/godot --headless --path . --script res://tests/humanoid_appearance_smoke.gd 2>&1 | tee -a build.log
           ~/godot/godot --headless --path . --script res://tests/mapledb_browser_smoke.gd 2>&1 | tee -a build.log
+          ~/godot/godot --headless --path . --script res://tests/mapledb_gameplay_smoke.gd 2>&1 | tee -a build.log
           if grep -E "SCRIPT ERROR|Parse Error|^ERROR" build.log; then exit 1; fi
           grep "OPL3 ok" build.log
           mkdir -p build

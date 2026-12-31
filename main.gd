@@ -5,6 +5,7 @@ const Poly = preload("res://poly.gd")
 const Person = preload("res://person.gd")
 const VehicleScript = preload("res://vehicle.gd")
 const MapleDBBrowser = preload("res://mapledb_browser.gd")
+const MapleDBSnail = preload("res://mapledb_snail.gd")
 const WORLD_LIMIT := 1900.0
 
 var noise := FastNoiseLite.new()
@@ -21,6 +22,22 @@ var talk: Label
 var talk_time := 0.0
 var inventory_panel: PanelContainer
 var mapledb_browser: CanvasLayer
+var mapledb_data: Dictionary = {}
+var mapledb_current_map_id := 100000000
+var mapledb_snails: Array = []
+var player_hp_max := 100
+var player_hp := 100
+var player_exp := 0
+var player_meso := 100
+var red_potion_count := 0
+var snail_contact_timer := 0.0
+var player_stats_label: Label
+var player_hp_bar: ProgressBar
+var potion_panel: PanelContainer
+var potion_info_label: Label
+var potion_status_label: Label
+var potion_buy_button: Button
+var potion_use_button: Button
 var active_vehicle
 var vehicle_instances: Dictionary = {}
 
@@ -36,6 +53,7 @@ func height(x: float, z: float) -> float:
 	return t * (noise.get_noise_2d(x, z) * 7.0 + 2.0)
 
 func _ready() -> void:
+	_load_mapledb_samples()
 	rng.seed = 7
 	noise.seed = 3
 	noise.frequency = 0.045
@@ -48,7 +66,190 @@ func _ready() -> void:
 	_nature()
 	_player()
 	_villagers()
+	_spawn_mapledb_npc()
+	_spawn_mapledb_snails()
 	_ui()
+	_refresh_player_hud()
+
+func _load_mapledb_samples() -> void:
+	var file := FileAccess.open("res://data/mapledb/samples.json", FileAccess.READ)
+	if file == null:
+		push_warning("MapleDB samples are not available; base game content will remain active.")
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if parsed is Dictionary:
+		mapledb_data = parsed
+		var maps: Array = mapledb_data.get("map", [])
+		if not maps.is_empty():
+			mapledb_current_map_id = int(maps[0].get("id", 100000000))
+
+func get_mapledb_record(category: String, entity_id: int) -> Dictionary:
+	var records: Array = mapledb_data.get(category, [])
+	for record in records:
+		if record is Dictionary and int(record.get("id", 0)) == entity_id:
+			return record
+	return {}
+
+func get_mapledb_region_info() -> Dictionary:
+	var maps: Array = mapledb_data.get("map", [])
+	if not maps.is_empty() and maps[0] is Dictionary:
+		return maps[0]
+	return {}
+
+func _spawn_mapledb_npc() -> void:
+	var records: Array = mapledb_data.get("npc", [])
+	if records.is_empty():
+		return
+	var record: Dictionary = records[0]
+	var full_name := str(record.get("name", "카산드라"))
+	var display_name := full_name.split(" ")[0]
+	var maps: Array = record.get("maps", [])
+	var region_list := ", ".join(PackedStringArray(maps))
+	var body := CharacterBody3D.new()
+	body.position = Vector3(10.0, height(10.0, 0.0) + 0.04, 0.0)
+	body.floor_snap_length = 0.4
+	body.floor_max_angle = deg_to_rad(52.0)
+	body.floor_stop_on_slope = false
+	var collision := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.32
+	capsule.height = 1.7
+	collision.shape = capsule
+	collision.position.y = capsule.height * 0.5
+	body.add_child(collision)
+	add_child(body)
+	var model := Person.new()
+	body.add_child(model)
+	model.setup(Color("647eb1"), Color("3e4059"), Color("bd7547"), false, 3)
+	var tag := Label3D.new()
+	tag.text = display_name
+	tag.font = _font()
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.position.y = 2.35
+	tag.outline_size = 10
+	model.add_child(tag)
+	var line := "MapleDB NPC #%d · 활동 지역: %s" % [int(record.get("id", 9010010)), region_list]
+	npcs.append({
+		"node": body,
+		"model": model,
+		"name": display_name,
+		"line": line,
+		"home": body.position,
+		"target": body.position,
+		"wait": 2.0,
+		"mapledb_id": int(record.get("id", 9010010)),
+		"kind": "mapledb_npc"
+	})
+
+func _spawn_mapledb_snails() -> void:
+	var records: Array = mapledb_data.get("mob", [])
+	if records.is_empty():
+		return
+	var record: Dictionary = records[0]
+	# The collected record lists Henesys East Forest as a spawn map.
+	var offsets := [Vector2(43.0, 7.0), Vector2(49.0, 13.0), Vector2(46.0, -5.0)]
+	for offset in offsets:
+		var x := offset.x
+		var z := offset.y
+		var snail := MapleDBSnail.new()
+		snail.configure(self, player, record, Vector3(x, height(x, z) + 0.08, z))
+		snail.defeated.connect(_on_mapledb_snail_defeated)
+		add_child(snail)
+		mapledb_snails.append(snail)
+
+func _on_mapledb_snail_defeated(exp_reward: int, monster_id: int) -> void:
+	player_exp += exp_reward
+	talk.text = "달팽이 #%d 처치 · EXP +%d" % [monster_id, exp_reward]
+	talk_time = 2.5
+	_refresh_player_hud()
+
+func _attack_nearest_mapledb_snail() -> void:
+	var closest = null
+	var closest_distance := 3.2
+	for snail in mapledb_snails:
+		if not is_instance_valid(snail):
+			continue
+		var distance := player.global_position.distance_to(snail.global_position)
+		if distance < closest_distance:
+			closest = snail
+			closest_distance = distance
+	if closest == null:
+		hint.text = "공격 범위 안에 달팽이가 없습니다."
+		return
+	closest.receive_damage(4)
+	if is_instance_valid(closest):
+		talk.text = "달팽이에게 피해 4 · 남은 HP %d" % int(closest.get("hp"))
+		talk_time = 1.2
+
+func _damage_player(amount: int) -> void:
+	player_hp = maxi(0, player_hp - maxi(0, amount))
+	if player_hp == 0:
+		player_hp = player_hp_max
+		player.global_position = Vector3(0, height(0, 9) + 0.08, 9)
+		player.velocity = Vector3.ZERO
+		talk.text = "기절했습니다. 헤네시스에서 회복했습니다."
+		talk_time = 3.0
+	_refresh_player_hud()
+
+func _purchase_red_potion() -> void:
+	var potion := get_mapledb_record("item", 2000000)
+	if potion.is_empty():
+		potion_status_label.text = "빨간 포션 데이터가 없습니다."
+		return
+	var price := int(potion.get("shop_price_meso", 25))
+	if player_meso < price:
+		potion_status_label.text = "메소가 부족합니다."
+		return
+	player_meso -= price
+	red_potion_count += 1
+	potion_status_label.text = "빨간 포션을 구매했습니다."
+	_refresh_potion_panel()
+	_refresh_player_hud()
+
+func _use_red_potion() -> void:
+	var potion := get_mapledb_record("item", 2000000)
+	if red_potion_count <= 0:
+		potion_status_label.text = "사용할 빨간 포션이 없습니다."
+		return
+	if player_hp >= player_hp_max:
+		potion_status_label.text = "HP가 이미 가득 찼습니다."
+		return
+	var heal := int(potion.get("hp_recovery_amount", 50))
+	player_hp = mini(player_hp_max, player_hp + heal)
+	red_potion_count -= 1
+	potion_status_label.text = "빨간 포션 사용 · HP +%d" % heal
+	_refresh_potion_panel()
+	_refresh_player_hud()
+
+func _refresh_player_hud() -> void:
+	if player_stats_label != null:
+		player_stats_label.text = "HP %d/%d  ·  EXP %d  ·  메소 %d  ·  빨간 포션 x%d" % [player_hp, player_hp_max, player_exp, player_meso, red_potion_count]
+	if player_hp_bar != null:
+		player_hp_bar.max_value = player_hp_max
+		player_hp_bar.value = player_hp
+		player_hp_bar.modulate = Color("6cc76e") if player_hp > 35 else Color("d85a55")
+	_refresh_potion_panel()
+
+func _refresh_potion_panel() -> void:
+	if potion_panel == null:
+		return
+	var potion := get_mapledb_record("item", 2000000)
+	var price := int(potion.get("shop_price_meso", 25))
+	var heal := int(potion.get("hp_recovery_amount", 50))
+	potion_info_label.text = "%s (#%d)\n%s\n가격 %d 메소 · 회복량 HP +%d\n보유 수량: %d" % [
+		str(potion.get("name", "빨간 포션")),
+		int(potion.get("id", 2000000)),
+		str(potion.get("description", "")),
+		price, heal, red_potion_count
+	]
+	potion_buy_button.disabled = player_meso < price
+	potion_use_button.disabled = red_potion_count <= 0 or player_hp >= player_hp_max
+
+func _toggle_potion_panel() -> void:
+	if potion_panel == null:
+		return
+	potion_panel.visible = not potion_panel.visible
+	_refresh_potion_panel()
 
 func _sky() -> void:
 	pass
@@ -196,7 +397,7 @@ func _ui() -> void:
 	add_child(layer)
 	var font = _font()
 	var help = Label.new()
-	help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 마우스 드래그 시점 · I 탈것 · E 대화/탑승 · J MapleDB 도감"
+	help.text = "WASD 이동 · Shift 달리기 · Space 점프 · K 공격 · Q 포션 사용 · P 소비품 · I 탈것 · J 도감"
 	help.position = Vector2(16, 12)
 	hint = Label.new()
 	talk = Label.new()
@@ -248,6 +449,68 @@ func _ui() -> void:
 	mapledb_browser = MapleDBBrowser.new()
 	add_child(mapledb_browser)
 
+	player_stats_label = Label.new()
+	player_stats_label.position = Vector2(16, 42)
+	player_stats_label.add_theme_font_override("font", font)
+	player_stats_label.add_theme_font_size_override("font_size", 16)
+	player_stats_label.add_theme_constant_override("outline_size", 5)
+	player_stats_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	layer.add_child(player_stats_label)
+
+	player_hp_bar = ProgressBar.new()
+	player_hp_bar.position = Vector2(16, 68)
+	player_hp_bar.custom_minimum_size = Vector2(240, 16)
+	player_hp_bar.show_percentage = false
+	layer.add_child(player_hp_bar)
+
+	potion_panel = PanelContainer.new()
+	potion_panel.name = "MapleDBItemInventory"
+	potion_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	potion_panel.offset_left = -230
+	potion_panel.offset_right = 230
+	potion_panel.offset_top = -155
+	potion_panel.offset_bottom = 155
+	potion_panel.visible = false
+	layer.add_child(potion_panel)
+
+	var potion_box := VBoxContainer.new()
+	potion_box.add_theme_constant_override("separation", 10)
+	potion_panel.add_child(potion_box)
+
+	var potion_title := Label.new()
+	potion_title.text = "소비 아이템"
+	potion_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	potion_title.add_theme_font_override("font", font)
+	potion_title.add_theme_font_size_override("font_size", 24)
+	potion_box.add_child(potion_title)
+
+	potion_info_label = Label.new()
+	potion_info_label.add_theme_font_override("font", font)
+	potion_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	potion_box.add_child(potion_info_label)
+
+	potion_status_label = Label.new()
+	potion_status_label.add_theme_font_override("font", font)
+	potion_box.add_child(potion_status_label)
+
+	potion_buy_button = Button.new()
+	potion_buy_button.text = "빨간 포션 구매"
+	potion_buy_button.add_theme_font_override("font", font)
+	potion_buy_button.pressed.connect(_purchase_red_potion)
+	potion_box.add_child(potion_buy_button)
+
+	potion_use_button = Button.new()
+	potion_use_button.text = "빨간 포션 사용 (Q)"
+	potion_use_button.add_theme_font_override("font", font)
+	potion_use_button.pressed.connect(_use_red_potion)
+	potion_box.add_child(potion_use_button)
+
+	var potion_close := Button.new()
+	potion_close.text = "닫기 (P)"
+	potion_close.add_theme_font_override("font", font)
+	potion_close.pressed.connect(_toggle_potion_panel)
+	potion_box.add_child(potion_close)
+
 func _add_vehicle_inventory_button(parent: VBoxContainer, font: Font, title: String, details: String, kind: String) -> void:
 	var button = Button.new()
 	button.text = title + "\n" + details
@@ -264,6 +527,12 @@ func _toggle_inventory() -> void:
 	inventory_panel.visible = not inventory_panel.visible
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if potion_panel != null and potion_panel.visible:
+		if ev is InputEventKey and ev.pressed and not ev.echo:
+			if ev.physical_keycode == KEY_P or ev.physical_keycode == KEY_ESCAPE:
+				_toggle_potion_panel()
+		get_viewport().set_input_as_handled()
+		return
 	if mapledb_browser != null and mapledb_browser.is_open():
 		if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_J:
 			mapledb_browser.toggle()
@@ -278,7 +547,17 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			arm.spring_length = minf(14.0, arm.spring_length + 0.7)
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
-		if ev.physical_keycode == KEY_I:
+		if ev.physical_keycode == KEY_K:
+			if active_vehicle == null:
+				_attack_nearest_mapledb_snail()
+			get_viewport().set_input_as_handled()
+		elif ev.physical_keycode == KEY_Q:
+			_use_red_potion()
+			get_viewport().set_input_as_handled()
+		elif ev.physical_keycode == KEY_P:
+			_toggle_potion_panel()
+			get_viewport().set_input_as_handled()
+		elif ev.physical_keycode == KEY_I:
 			_toggle_inventory()
 			get_viewport().set_input_as_handled()
 		elif ev.physical_keycode == KEY_J:
@@ -395,7 +674,7 @@ func _physics_process(delta: float) -> void:
 		var move = Vector2(_key(KEY_D) - _key(KEY_A), _key(KEY_W) - _key(KEY_S))
 		var vertical = _key(KEY_SPACE) - _key(KEY_CTRL)
 		var brake = 1.0 if _key(KEY_SPACE) > 0.0 or _key(KEY_CTRL) > 0.0 else 0.0
-		if inventory_panel.visible or (mapledb_browser != null and mapledb_browser.is_open()):
+		if inventory_panel.visible or (mapledb_browser != null and mapledb_browser.is_open()) or potion_panel.visible:
 			move = Vector2.ZERO
 			vertical = 0.0
 			brake = 1.0
@@ -412,7 +691,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		var dir = Vector3(_key(KEY_D) - _key(KEY_A), 0, _key(KEY_S) - _key(KEY_W)).normalized().rotated(Vector3.UP, pivot.rotation.y)
 		var speed = 14.0 if _key(KEY_SHIFT) > 0.0 else 5.0
-		if inventory_panel.visible or (mapledb_browser != null and mapledb_browser.is_open()):
+		if inventory_panel.visible or (mapledb_browser != null and mapledb_browser.is_open()) or potion_panel.visible:
 			dir = Vector3.ZERO
 		var acceleration = 24.0 if player.is_on_floor() else 6.0
 		player.velocity.x = move_toward(player.velocity.x, dir.x * speed, acceleration * delta)
@@ -467,3 +746,14 @@ func _physics_process(delta: float) -> void:
 			body.velocity.y = 0.0
 		body.move_and_slide()
 		model.animate(delta, moving)
+
+	snail_contact_timer = maxf(0.0, snail_contact_timer - delta)
+	if active_vehicle == null and snail_contact_timer <= 0.0:
+		for snail in mapledb_snails:
+			if is_instance_valid(snail) and player.global_position.distance_to(snail.global_position) < 1.25:
+				_damage_player(4)
+				snail_contact_timer = 1.2
+				talk.text = "달팽이와 부딪혔습니다. HP -4"
+				talk_time = 1.0
+				break
+	_refresh_player_hud()

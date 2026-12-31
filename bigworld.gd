@@ -7,7 +7,7 @@ const VIEW := 4
 const SEA_Y := -0.6
 # 도시/마을/던전 기반: 여기에 항목을 추가하면 땅이 평탄해지고 표지석이 생긴다
 const SITES = [
-	{"type": "village", "name": "시작 마을", "pos": Vector2(0, 0), "radius": 0.0},
+	{"type": "village", "name": "헤네시스", "pos": Vector2(0, 0), "radius": 0.0, "map_id": 100000000, "npc_count": 17},
 	{"type": "city", "name": "왕도 예정지", "pos": Vector2(420, 260), "radius": 90.0},
 	{"type": "village", "name": "항구 마을 예정지", "pos": Vector2(-900, 700), "radius": 50.0},
 	{"type": "cave", "name": "속삭임 동굴", "pos": Vector2(-90, -110), "radius": 14.0},
@@ -406,4 +406,11 @@ func _physics_process(delta: float) -> void:
 		if maxi(absi(k.x - here.x), absi(k.y - here.y)) > VIEW + 1:
 			chunks[k].queue_free()
 			chunks.erase(k)
-	place.text = "좌표 %d, %d · T: 지역 이동 · F: 동굴/던전 입장" % [p.x, p.z]
+	var region_label := "자유 탐험 지역"
+	if Vector2(p.x, p.z).length() < 120.0:
+		region_label = "헤네시스 · MapleDB #100000000 · NPC 기록 17명"
+	elif Vector2(p.x, p.z).distance_to(SITES[1].pos) < 110.0:
+		region_label = str(SITES[1].name)
+	elif Vector2(p.x, p.z).distance_to(SITES[2].pos) < 70.0:
+		region_label = str(SITES[2].name)
+	place.text = "%s · 좌표 %d, %d · T: 지역 이동 · F: 동굴/던전 입장" % [region_label, p.x, p.z]

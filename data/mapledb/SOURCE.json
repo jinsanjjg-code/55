@@ -20,5 +20,20 @@
     "The game requests complete lists page by page, then fetches selected details and images on demand."
   ],
   "asset_policy": "Do not bundle original game sprites in the repository or Windows release. Preview remotely and cache only selected files locally for the user's own session.",
-  "api_base": "https://maplestory.io/api/gms/62"
+  "api_base": "https://maplestory.io/api/gms/62",
+  "gameplay_application": {
+    "npc": [
+      "9010010: Cassandra spawned as a talkable NPC in the Henesys starting region"
+    ],
+    "mob": [
+      "100100: Snail spawned in the Henesys east-forest area; HP 8, EXP 3"
+    ],
+    "item": [
+      "2000000: Red Potion can be purchased for 25 mesos and restores 50 HP"
+    ],
+    "map": [
+      "100000000: Henesys is assigned to the starting village; its 17-name NPC roster is shown in the region HUD"
+    ]
+  },
+  "scope_note": "Only already collected sample records are applied. No additional records or original copyrighted images are collected."
 }
