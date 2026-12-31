@@ -54,7 +54,7 @@ func configure(vehicle_kind: String, root: Node) -> void:
 
 func _build_physics() -> void:
 	var material = PhysicsMaterial.new()
-	material.friction = 1.1 if kind == "motorcycle" else 0.85
+	material.friction = 1.0 if kind == "motorcycle" else 0.85
 	material.rough = true
 	material.bounce = 0.0
 	physics_material_override = material

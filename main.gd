@@ -22,6 +22,13 @@ var inventory_panel: PanelContainer
 var active_vehicle
 var vehicle_instances: Dictionary = {}
 
+# Virtual environment hooks. World/large-world scripts override these defaults.
+func river_x(_z: float) -> float:
+	return 27.0
+
+func water_surface_at(_p: Vector3) -> float:
+	return -INF
+
 func height(x: float, z: float) -> float:
 	var t = smoothstep(22.0, 36.0, Vector2(x, z).length())
 	return t * (noise.get_noise_2d(x, z) * 7.0 + 2.0)
