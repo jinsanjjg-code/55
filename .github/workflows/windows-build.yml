@@ -169,23 +169,7 @@ jobs:
             .ci/opl3-build
           key: godot-cpp-4.4-opl3-release-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt', 'addons/opl3/native/opl3_synth.cpp', 'addons/opl3/native/opl3_synth.h', 'addons/opl3/native/vendor/opl3.c', 'addons/opl3/native/vendor/opl3.h') }}
 
-      - name: Verify three independent OPL3 chips generate stereo PCM
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $logPath = Join-Path $env:RUNNER_TEMP "opl3-smoke-test.log"
-          & $env:GODOT_EXE --headless --path . --script res://scripts/opl3_smoke_test.gd *> $logPath
-          $exitCode = $LASTEXITCODE
-          $logText = Get-Content -Path $logPath -Raw
-          Get-Content -Path $logPath
-          if ($exitCode -ne 0 -or $logText -match "(?im)SCRIPT ERROR:|Parse Error:|ERROR:|OPL3 SMOKE TEST FAILED") {
-            throw "The three-chip OPL3 audio smoke test failed (exit code $exitCode)."
-          }
-          if ($logText -notmatch "OPL3 SMOKE TEST PASSED") {
-            throw "The OPL3 smoke test did not report its success marker."
-          }
-
-      - name: Import project and validate scripts
+- name: Import project and validate scripts
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -198,24 +182,11 @@ jobs:
             throw "Godot script import reported errors (exit code $exitCode)."
           }
           if ($logText -match "OPL3EXT: library init entered") {
-            throw "The runtime-only OPL3 extension was unexpectedly loaded in the editor UI; check exclude_tags = editor_hint."
+            throw "The runtime OPL3 extension was unexpectedly loaded in the editor UI; check include_tags = editor_runtime,template."
           }
-          Write-Host "GODOT EDITOR IMPORT PASSED: runtime OPL3 extension remained unloaded in editor UI."
+          Write-Host "GODOT EDITOR IMPORT PASSED: OPL3 extension remained unloaded outside game runtime."
 
-      - name: Run headless scene smoke test
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $logPath = Join-Path $env:RUNNER_TEMP "godot-scene-smoke-test.log"
-          & $env:GODOT_EXE --headless --path . --quit-after 120 *> $logPath
-          $exitCode = $LASTEXITCODE
-          $logText = Get-Content -Path $logPath -Raw
-          Get-Content -Path $logPath
-          if ($exitCode -ne 0 -or $logText -match "(?im)SCRIPT ERROR:|Parse Error:|ERROR:") {
-            throw "Godot headless scene test reported errors (exit code $exitCode)."
-          }
-
-      - name: Export Windows x64 executable
+- name: Export Windows x64 executable
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -224,6 +195,40 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Windows export failed with exit code $LASTEXITCODE." }
           if (-not (Test-Path "build/PolygonVillageRPG.exe")) { throw "The Windows executable was not generated." }
           Get-ChildItem build | Select-Object Name, Length
+
+      - name: Verify three independent OPL3 chips in exported runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $game = Join-Path $env:GITHUB_WORKSPACE "build/PolygonVillageRPG.exe"
+          $logPath = Join-Path $env:RUNNER_TEMP "opl3-smoke-test.log"
+          & $game --headless --script res://scripts/opl3_smoke_test.gd *> $logPath
+          $exitCode = $LASTEXITCODE
+          $logText = Get-Content -Path $logPath -Raw
+          Get-Content -Path $logPath
+          if ($exitCode -ne 0 -or $logText -match "(?im)SCRIPT ERROR:|Parse Error:|ERROR:|OPL3 SMOKE TEST FAILED") {
+            throw "The exported runtime OPL3 audio smoke test failed (exit code $exitCode)."
+          }
+          if ($logText -notmatch "OPL3 SMOKE TEST PASSED") {
+            throw "The exported runtime OPL3 smoke test did not report its success marker."
+          }
+
+      - name: Run exported Windows x64 scene smoke test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $game = Join-Path $env:GITHUB_WORKSPACE "build/PolygonVillageRPG.exe"
+          $logPath = Join-Path $env:RUNNER_TEMP "godot-scene-smoke-test.log"
+          & $game --headless --quit-after 120 *> $logPath
+          $exitCode = $LASTEXITCODE
+          $logText = Get-Content -Path $logPath -Raw
+          Get-Content -Path $logPath
+          if ($exitCode -ne 0 -or $logText -match "(?im)SCRIPT ERROR:|Parse Error:|ERROR:") {
+            throw "Exported Windows x64 scene test reported errors (exit code $exitCode)."
+          }
+          if ($logText -notmatch "OPL3EXT: library init entered" -or ([regex]::Matches($logText, "OPL3EXT: OPL3Synth constructor")).Count -lt 3) {
+            throw "The exported scene did not initialize three independent OPL3 chips."
+          }
 
       - name: Upload Windows x64 build
         uses: actions/upload-artifact@v4
