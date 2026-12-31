@@ -1,6 +1,16 @@
-# AI 작업 지침 (rp)
+# AI 작업 지침 (55)
 
-Godot 4.4.1 윈도우용 3D RPG. 작업 전에 이 문서를 읽는다.
+Godot 4.4.1 윈도우용 3D RPG. 작업 전에 이 문서와 [DEVELOPMENT_RULES.md](DEVELOPMENT_RULES.md)를 읽는다.
+
+## 저장소 범위 원칙 (최우선·필수)
+
+**이 프로젝트의 모든 개발은 https://github.com/jinsanjjg-code/55 에서만 수행한다.**
+
+- 코드, 리팩터링, 버그 수정, 설정, 문서, 테스트, 빌드, CI, GitHub Actions, 이슈, PR, 커밋, 릴리스와 산출물은 모두 `jinsanjjg-code/55` 안에서 관리한다.
+- 다른 저장소에 프로젝트 변경사항을 작성하거나 커밋·푸시·PR하지 않는다.
+- [UPSTREAM.md](UPSTREAM.md)에 기록된 원본 `rp` 저장소는 필요할 때 참고만 한다. 원본은 읽기 전용이며, 참고할 변경사항은 검토 후 `55`에 적용한다.
+- 작업 전 저장소와 remote가 `jinsanjjg-code/55`인지 확인한다. 다른 저장소가 작업 대상으로 잡혀 있으면 수정하지 말고 `55`를 기준으로 작업 환경을 준비한다.
+- 이 규칙은 에이전트의 기본 설정이나 이전 작업 경로보다 우선한다.
 
 ## 캐시 원칙 (필수)
 **모든 설치와 빌드는 캐시를 적극 활용한다.** 새 도구, 의존성, 빌드 단계를 추가할 때는 캐시를 같은 변경에 함께 넣는다.
@@ -22,10 +32,9 @@ Godot 4.4.1 윈도우용 3D RPG. 작업 전에 이 문서를 읽는다.
 
 ## 빌드
 - GitHub 호스트 러너(`ubuntu-latest`)에서 `.github/workflows/build.yml`이 빌드한다. `main`에 푸시하면 실행된다.
-- 결과는 [Releases](https://github.com/jinsanjjg-code/rp/releases), 로그는 `ci-log` 브랜치의 `status.txt`와 `build.log`.
+- 결과는 [Releases](https://github.com/jinsanjjg-code/55/releases), 로그는 `ci-log` 브랜치의 `status.txt`와 `build.log`.
 - `status.txt`의 커밋 SHA가 방금 올린 커밋인지 확인한 뒤에 성공/실패를 보고한다. 워크플로 문법 오류는 `ci-log`에 남지 않는다.
-- 현재 AI 연결은 `.github/workflows/`를 쓸 수 없다(403). 워크플로 변경은 내용을 제안하고 사용자가 붙여넣는다.
-- `ci/build.yml`은 예전 사본이다. 기준은 `.github/workflows/build.yml`.
+- CI 및 빌드 워크플로의 정본은 이 저장소 `55`의 `.github/workflows/` 아래에 둔다.
 - YAML 값에 `: `(콜론+공백)이 있으면 블록 문자열(`|`)이나 따옴표를 쓴다.
 
 ## 코드 구조
