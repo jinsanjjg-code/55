@@ -31,8 +31,8 @@ var _panel: PanelContainer
 
 func _ready() -> void:
 	layer = 30
-	visible = false
 	_build_ui()
+	_panel.visible = false
 	_list_request = _make_request("_on_list_completed")
 	_detail_request = _make_request("_on_detail_completed")
 	_image_request = _make_request("_on_image_completed")
@@ -132,12 +132,12 @@ func _build_ui() -> void:
 	detail_column.add_child(_detail)
 
 func toggle() -> void:
-	visible = not visible
-	if visible:
+	_panel.visible = not _panel.visible
+	if _panel.visible:
 		_load_category(_category)
 
 func is_open() -> bool:
-	return visible
+	return _panel != null and _panel.visible
 
 func get_category_keys() -> Array:
 	return CATEGORY_ORDER.duplicate()
@@ -181,6 +181,8 @@ func _load_category(key: String) -> void:
 		return
 	if _loading:
 		_list_request.cancel_request()
+	_detail_request.cancel_request()
+	_image_request.cancel_request()
 	_loading = false
 	_category = key
 	_selected_id = 0
