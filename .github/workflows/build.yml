@@ -118,6 +118,7 @@ jobs:
           ~/godot/godot --headless --path . --quit-after 180 2>&1 | tee -a build.log
           if grep -E "SCRIPT ERROR|Parse Error|^ERROR" build.log; then exit 1; fi
           grep "OPL3 ok" build.log
+          ~/godot/godot --headless --path . --script res://tests/settlement_smoke.gd 2>&1 | tee -a build.log
           mkdir -p build
           ~/godot/godot --headless --path . --export-release "Windows Desktop" build/rp.exe 2>&1 | tee -a build.log
           test -f build/rp.exe

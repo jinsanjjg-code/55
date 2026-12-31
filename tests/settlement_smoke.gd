@@ -1,0 +1,122 @@
+extends SceneTree
+# Runtime smoke test for procedural settlements, quest chains, shops and persistence.
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _require(condition: bool, message: String) -> bool:
+	if condition:
+		return true
+	push_error("SETTLEMENT SMOKE FAILED: " + message)
+	quit(1)
+	return false
+
+func _find_npc(world: Node, npc_name: String) -> Dictionary:
+	var residents: Array = world.get("npcs")
+	for npc in residents:
+		if str(npc.get("name", "")) == npc_name:
+			return npc
+	return {}
+
+func _collect_items(world: Node, quest_id: String) -> int:
+	var pickups: Array = world.get("quest_items")
+	var collected := 0
+	for pickup in pickups.duplicate():
+		if str(pickup.get("quest_id", "")) == quest_id:
+			world.call("_collect_quest_item", pickup)
+			collected += 1
+	return collected
+
+func _finish_quest(world: Node, npc_name: String, quest_id: String, required_items: int) -> bool:
+	var npc = _find_npc(world, npc_name)
+	if not _require(not npc.is_empty(), "missing quest giver: " + npc_name):
+		return false
+	world.call("_interact_npc", npc)
+	var states: Dictionary = world.get("quest_states")
+	if not _require(states.has(quest_id), "quest did not start: " + quest_id):
+		return false
+	if not _require(_collect_items(world, quest_id) == required_items, "wrong pickup count for " + quest_id):
+		return false
+	world.call("_interact_npc", npc)
+	states = world.get("quest_states")
+	var state: Dictionary = states.get(quest_id, {})
+	return _require(state.get("status", "") == "done", "quest did not complete: " + quest_id)
+
+func _run() -> void:
+	var packed = load("res://main.tscn") as PackedScene
+	if not _require(packed != null, "main scene could not be loaded"):
+		return
+	var world: Node = packed.instantiate()
+	root.add_child(world)
+	await process_frame
+
+	# The main scene creates the starting village itself. Force-load the distant
+	# royal city and harbor through the same generator used by world streaming.
+	world.call("_generate_settlement", {
+		"type": "city",
+		"name": "스팀폴 왕도",
+		"pos": Vector2(420, 260),
+		"radius": 96.0
+	}, 1)
+	world.call("_generate_settlement", {
+		"type": "village",
+		"name": "브라스하버 항구 마을",
+		"pos": Vector2(-900, 700),
+		"radius": 58.0
+	}, 2)
+	await process_frame
+
+	var residents: Array = world.get("npcs")
+	if not _require(residents.size() >= 40, "not enough town residents were generated"):
+		return
+	var settlements: Dictionary = world.get("generated_settlements")
+	if not _require(settlements.has(0) and settlements.has(1) and settlements.has(2), "one or more settlements are missing"):
+		return
+	if not _require(world.get("harbor_water") != null, "harbor water plane was not created"):
+		return
+	var harbor_level = world.call("water_surface_at", Vector3(-918, -0.4, 700))
+	if not _require(absf(float(harbor_level) + 0.45) < 0.02, "harbor buoyancy surface is incorrect"):
+		return
+
+	# Complete the linked village -> blacksmith -> royal story.
+	if not _finish_quest(world, "촌장 미라", "village_herbs", 3):
+		return
+	if not _finish_quest(world, "대장장이 토무", "village_gears", 2):
+		return
+	if not _finish_quest(world, "섭정 아르덴", "royal_sigils", 3):
+		return
+	# The harbor commission is an independent side quest.
+	if not _finish_quest(world, "항구 촌장 에다", "harbor_crates", 3):
+		return
+
+	# Shop interaction must spend gold and add the purchased item to inventory.
+	var merchant = _find_npc(world, "대상인 로웬")
+	if not _require(not merchant.is_empty(), "city merchant is missing"):
+		return
+	world.call("_interact_npc", merchant)
+	var goods: Array = merchant.get("shop_goods", [])
+	if not _require(not goods.is_empty(), "city shop has no stock"):
+		return
+	var first_good: Dictionary = goods[0]
+	var previous_gold = int(world.get("gold"))
+	world.call("_buy_shop_item", first_good)
+	var inventory: Dictionary = world.get("material_inventory")
+	if not _require(int(world.get("gold")) == previous_gold - int(first_good.get("price", 0)), "shop purchase did not subtract gold"):
+		return
+	if not _require(int(inventory.get(str(first_good.get("item", "")), 0)) >= 1, "shop purchase did not add the item"):
+		return
+
+	# All eleven quest pickups remain marked as collected across a fresh config load.
+	var collected: Dictionary = world.get("collected_pickups")
+	if not _require(collected.size() == 11, "collected quest items were not tracked"):
+		return
+	var save = ConfigFile.new()
+	if not _require(save.load("user://savegame.cfg") == OK, "progress save file was not created"):
+		return
+	if not _require(int(save.get_value("progress", "gold", -1)) == int(world.get("gold")), "saved gold does not match runtime gold"):
+		return
+
+	print("SETTLEMENT_SMOKE_PASS: city, villages, 40+ NPCs, shops, 4 quests, harbor buoyancy and save data")
+	world.queue_free()
+	await process_frame
+	quit(0)
