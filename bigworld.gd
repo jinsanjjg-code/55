@@ -2,6 +2,7 @@ extends "res://game.gd"
 # 초대형 월드: 청크 스트리밍, 바다/산맥/강/연못/숲/꽃밭/초원, 동굴, 물리
 
 const CHUNK := 64
+const WorldPhysicsScript = preload("res://world_physics.gd")
 const VIEW := 4
 const SEA_Y := -0.6
 # 도시/마을/던전 기반: 여기에 항목을 추가하면 땅이 평탄해지고 표지석이 생긴다
@@ -24,6 +25,7 @@ var back := Vector3.ZERO
 var sea: MeshInstance3D
 var place: Label
 var site_index := 0
+var physics_manager: Node
 
 func _noise(s: int, f: float) -> FastNoiseLite:
 	var n = FastNoiseLite.new()
@@ -71,6 +73,9 @@ func _river() -> void:
 
 func _ready() -> void:
 	super._ready()
+	physics_manager = WorldPhysicsScript.new()
+	physics_manager.setup(self)
+	add_child(physics_manager)
 	var plane = PlaneMesh.new()
 	plane.size = Vector2(1200, 1200)
 	plane.subdivide_width = 150
@@ -163,6 +168,11 @@ func _chunk(key: Vector2i) -> void:
 				Poly.tri(st, t[0], t[1], t[2], col, mid + Vector3.DOWN)
 	var ground = Poly.node(st, root)
 	var body = StaticBody3D.new()
+	var ground_material = PhysicsMaterial.new()
+	ground_material.friction = 1.0
+	ground_material.rough = true
+	ground_material.bounce = 0.0
+	body.physics_material_override = ground_material
 	root.add_child(body)
 	_shape(body, ground.mesh.create_trimesh_shape(), Vector3.ZERO)
 	_decorate(root, body, key, o)
@@ -221,6 +231,13 @@ func _decorate(root: Node3D, body: StaticBody3D, key: Vector2i, o: Vector2) -> v
 		rb.position = p
 		rb.sleeping = true
 		rb.add_to_group("float")
+		rb.add_to_group("world_dynamic")
+		rb.set_meta("buoyancy_points", [Vector3.ZERO])
+		rb.set_meta("wind_factor", 0.025)
+		var object_material = PhysicsMaterial.new()
+		object_material.friction = 0.9
+		object_material.bounce = 0.05
+		rb.physics_material_override = object_material
 		root.add_child(rb)
 		var m = Poly.begin()
 		if i == 2:
@@ -294,6 +311,8 @@ func _key_of(p: Vector3) -> Vector2i:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	super._unhandled_input(ev)
+	if active_vehicle != null:
+		return
 	if not (ev is InputEventKey and ev.pressed and not ev.echo):
 		return
 	if ev.physical_keycode == KEY_T and under == null:
@@ -315,20 +334,43 @@ func _unhandled_input(ev: InputEvent) -> void:
 				player.position = Vector3(0, -199, 0)
 				player.velocity = Vector3.ZERO
 
+
+func water_surface_at(p: Vector3) -> float:
+	# Cave/dungeon space is isolated from surface water.
+	if under != null and p.y < -150.0:
+		return -INF
+	# The river surface follows the same centerline used by the visible river mesh.
+	if absf(p.z) < 1650.0 and absf(p.x - river_x(p.z)) <= 4.0:
+		return WATER_Y
+	# The ocean plane streams around the player; only low terrain cells are submerged.
+	if sea != null and absf(p.x - sea.position.x) <= 600.0 and absf(p.z - sea.position.z) <= 600.0 and height(p.x, p.z) < SEA_Y - 0.18:
+		return SEA_Y
+	return -INF
+
+func get_world_wind_strength() -> float:
+	match current:
+		3:
+			return 9.0
+		2:
+			return 3.2
+		4:
+			return 1.5
+		_:
+			return 0.25
+
 func _physics_process(delta: float) -> void:
 	var before = player.position
 	super._physics_process(delta)
-	# 기존 마을 경계 제한을 해제
-	player.position = before + player.get_position_delta()
+	# CharacterBody movement uses its collision delta; a mounted player tracks the rigid vehicle.
+	if active_vehicle == null:
+		player.position = before + player.get_position_delta()
+	else:
+		player.global_position = active_vehicle.global_position
 	var p = player.position
 	for i in player.get_slide_collision_count():
 		var hit = player.get_slide_collision(i)
 		if hit.get_collider() is RigidBody3D:
 			hit.get_collider().apply_central_impulse(-hit.get_normal() * 2.5)
-	for rb in get_tree().get_nodes_in_group("float"):
-		if rb.position.y < SEA_Y and not rb.sleeping:
-			rb.apply_central_force(Vector3.UP * rb.mass * 16.0)
-			rb.linear_damp = 2.0
 	if under != null:
 		sea.visible = false
 		sun.visible = false
