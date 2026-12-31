@@ -4,7 +4,8 @@ compatibility_minimum = "4.4"
 reloadable = false
 
 [libraries]
-windows.editor.debug.x86_64 = "res://addons/opl3/bin/opl3_gdextension_editor.dll"
-windows.editor.x86_64 = "res://addons/opl3/bin/opl3_gdextension_editor.dll"
+# Godot's editor and release export use the same template_release ABI.
+windows.editor.debug.x86_64 = "res://addons/opl3/bin/opl3_gdextension_debug.dll"
+windows.editor.x86_64 = "res://addons/opl3/bin/opl3_gdextension_release.dll"
 windows.debug.x86_64 = "res://addons/opl3/bin/opl3_gdextension_debug.dll"
 windows.release.x86_64 = "res://addons/opl3/bin/opl3_gdextension_release.dll"
