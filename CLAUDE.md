@@ -21,7 +21,7 @@ Godot 4.4.1 윈도우용 3D RPG. 작업 전에 이 문서와 [DEVELOPMENT_RULES.
 3. 문서 전용 변경에는 필요한 경우에만 가벼운 문서 검사(링크, Markdown 형식 등)를 수행한다. 프로젝트 엔진이나 컴파일러를 실행하지 않는다.
 4. 코드·설정이 함께 변경된 경우에도 변경 파일의 의존 관계를 분석하여 영향을 받는 최소 빌드 타깃과 테스트만 실행한다. 무조건 전체 빌드하지 않는다.
 5. 캐시와 증분 빌드를 재사용하고, 입력이 바뀌지 않은 성공 결과를 반복 생성하지 않는다.
-6. CI는 문서 전용 변경을 감지해 컴파일·내보내기·패키징 job을 건너뛰어야 한다. 워크플로 및 빌드 스크립트 자체의 변경은 예외로 관련 CI를 검증한다.
+6. CI는 변경 경로 필터로 프로젝트 소스·에셋·설정 변경에만 자동 빌드한다. 문서와 워크플로 파일만 변경된 커밋은 전체 빌드를 시작하지 않는다. 워크플로 자체 변경은 YAML 정적 검사를 우선하고, 실제 실행이 꼭 필요할 때만 `workflow_dispatch`를 수동 실행한다.
 7. 실행하지 않은 빌드나 테스트를 성공했다고 보고하지 않는다. 문서 전용 변경으로 빌드를 생략했다면 그렇게 명시한다.
 
 판단 기준과 예외는 [DEVELOPMENT_RULES.md](DEVELOPMENT_RULES.md)의 “빌드 및 검증 최소화 원칙”을 따른다.
@@ -45,7 +45,7 @@ Godot 4.4.1 윈도우용 3D RPG. 작업 전에 이 문서와 [DEVELOPMENT_RULES.
 | Godot 임포트 결과 (`.godot/imported`) | 미적용 |
 
 ## 빌드
-- GitHub 호스트 러너(`ubuntu-latest`)에서 `.github/workflows/build.yml`이 빌드한다. `main`에 푸시하면 실행된다.
+- GitHub 호스트 러너(`ubuntu-latest`)에서 `.github/workflows/build.yml`이 빌드한다. `main`에 프로젝트 소스·에셋·설정 변경이 푸시되면 실행된다. 문서 및 워크플로 파일만 바뀐 커밋은 경로 필터로 자동 빌드를 생략한다.
 - 결과는 [Releases](https://github.com/jinsanjjg-code/55/releases), 로그는 `ci-log` 브랜치의 `status.txt`와 `build.log`.
 - `status.txt`의 커밋 SHA가 방금 올린 커밋인지 확인한 뒤에 성공/실패를 보고한다. 워크플로 문법 오류는 `ci-log`에 남지 않는다.
 - CI 및 빌드 워크플로의 정본은 이 저장소 `55`의 `.github/workflows/` 아래에 둔다.
