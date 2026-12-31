@@ -87,6 +87,14 @@ jobs:
           restore-keys: |
             godot-cpp-4.4-opl3-debug-windows-x64-
 
+      - name: Restore OPL3 editor build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci/opl3-build-editor
+          key: godot-cpp-4.4-opl3-editor-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+          restore-keys: |
+            godot-cpp-4.4-opl3-editor-windows-x64-
+
       - name: Build Nuked OPL3 Windows x64 debug GDExtension
         shell: pwsh
         run: |
@@ -98,6 +106,18 @@ jobs:
           $debugDll = "addons/opl3/bin/opl3_gdextension_debug.dll"
           if (-not (Test-Path $debugDll)) { throw "Debug GDExtension DLL is missing: $debugDll" }
           Get-Item $debugDll | Select-Object Name, Length
+
+      - name: Build Nuked OPL3 Windows x64 editor GDExtension
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cmake -S addons/opl3/native -B .ci/opl3-build-editor -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=editor -DOPL3_VARIANT=editor "-DFETCHCONTENT_BASE_DIR=$env:GITHUB_WORKSPACE/.ci/godot-cpp"
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure for the editor OPL3 GDExtension failed." }
+          cmake --build .ci/opl3-build-editor --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "Building the editor OPL3 GDExtension failed." }
+          $editorDll = "addons/opl3/bin/opl3_gdextension_editor.dll"
+          if (-not (Test-Path $editorDll)) { throw "Editor GDExtension DLL is missing: $editorDll" }
+          Get-Item $editorDll | Select-Object Name, Length
 
       - name: Build Nuked OPL3 Windows x64 release GDExtension
         shell: pwsh
@@ -126,6 +146,13 @@ jobs:
         with:
           path: .ci/opl3-build-debug
           key: godot-cpp-4.4-opl3-debug-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
+
+      - name: Save OPL3 editor build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ci/opl3-build-editor
+          key: godot-cpp-4.4-opl3-editor-windows-x64-${{ hashFiles('addons/opl3/native/CMakeLists.txt') }}
 
       - name: Verify three independent OPL3 chips generate stereo PCM
         shell: pwsh

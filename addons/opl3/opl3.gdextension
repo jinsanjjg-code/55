@@ -4,5 +4,7 @@ compatibility_minimum = "4.4"
 reloadable = false
 
 [libraries]
+windows.editor.debug.x86_64 = "res://addons/opl3/bin/opl3_gdextension_editor.dll"
+windows.editor.x86_64 = "res://addons/opl3/bin/opl3_gdextension_editor.dll"
 windows.debug.x86_64 = "res://addons/opl3/bin/opl3_gdextension_debug.dll"
 windows.release.x86_64 = "res://addons/opl3/bin/opl3_gdextension_release.dll"
